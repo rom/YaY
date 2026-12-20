@@ -98,8 +98,8 @@ const quick = (rs, scene, night, opps = 2) => (page) => page.evaluate(([r, sc, n
     await shot(browser, 'game-3d', { settings: { view: '3d', diceSkin: 'ruby' }, before: async (p) => { await quick('yahtzee', 'lounge', true)(p); await sleep(2500); await playTurns(p, 2); await p.evaluate(() => window.__yay.session.roll()); }, wait: 3500 });
     await shot(browser, 'game-club', { settings: { view: '3d', diceSkin: 'neon', theme: 'neon' }, before: async (p) => { await quick('maxi', 'club', true, 3)(p); await sleep(2500); await playTurns(p, 2); await p.evaluate(() => window.__yay.session.roll()); }, wait: 3500 });
     await shot(browser, 'game-garden', { settings: { view: '2d', theme: 'wood' }, before: async (p) => { await quick('forced', 'garden', false, 2)(p); await sleep(2500); await playTurns(p, 2); }, wait: 3000 });
-    await shot(browser, 'level-intro', { settings: { view: '2d' }, before: (p) => p.evaluate(() => { const a = window.__yay; a.startCampaign(a.levels[0], 'normal'); }), wait: 2600 });
-    await shot(browser, 'boss-intro', { settings: { view: '2d' }, before: (p) => p.evaluate(() => { const a = window.__yay; a.startCampaign(a.levels[9], 'hard'); }), wait: 3800 });
+    await shot(browser, 'level-intro', { settings: { view: '2d' }, before: (p) => p.evaluate(() => { const a = window.__yay; a.cineDebug = { seek: 2.6, freeze: true }; a.startCampaign(a.levels[0], 'normal'); }), wait: 2500 });
+    await shot(browser, 'boss-intro', { settings: { view: '2d' }, before: (p) => p.evaluate(() => { const a = window.__yay; a.cineDebug = { seek: 5.2, freeze: true }; a.startCampaign(a.levels[9], 'hard'); }), wait: 2500 });
     await shot(browser, 'campaign', { url: '/?nointro&screen=campaign' });
     await shot(browser, 'top10', { url: '/?nointro&screen=top10' });
     await shot(browser, 'help', { url: '/?nointro&screen=help' });

@@ -345,9 +345,9 @@ export default {
   animFront(ctx, t, sc) {
     // drifting haze in the warm light
     const L = sc.L, k = L.k;
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 2; i++) {
       const x = L.cx + Math.sin(t * 0.05 + i * 2) * sc.w * 0.4, y = L.yF - k * (0.6 + i * 0.3) + Math.sin(t * 0.07 + i) * k * 0.2;
-      glow(ctx, x, y, k * 2.2, '#ffb080', 0.035, 1.5);
+      glow(ctx, x, y, k * 1.7, "#ffb080", 0.05, 1.5);
     }
   },
 };

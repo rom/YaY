@@ -24,7 +24,7 @@ export function drawHatBack(ctx, L, F, p) {
   if (H.type === 'cowboy' || H.type === 'sunhat' || H.type === 'fedora' || H.type === 'panama') {
     const rx = hw * (H.type === 'sunhat' ? 2.3 : H.type === 'cowboy' ? 1.95 : 1.6), ry = hh * 0.3;
     const y = -hh * (H.type === 'sunhat' ? 0.55 : 0.58);
-    ctx.fillStyle = deep(H.color, 0.35);
+    ctx.fillStyle = deep(H.color || '#888888', 0.35);
     ctx.beginPath(); ctx.ellipse(sx, y, rx, ry, 0, Math.PI, TAU); ctx.fill();
   }
 }
@@ -33,7 +33,7 @@ export function drawHat(ctx, L, F, p) {
   const H = L.hat; if (!H) return;
   const { hw, hh } = F;
   const sx = F.sy * hw * 0.12;
-  const col = H.color;
+  const col = H.color || '#e8c45a';
   const dk = deep(col, 0.6);
   ctx.save();
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';

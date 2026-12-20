@@ -226,7 +226,7 @@ h3 { margin: 0.6em 0 0.2em; font: 700 1.1em var(--font-display); color: var(--ac
 #hudRules { font-size: 0.78em; color: var(--muted); }
 #hudRound { padding: 0.25em 0.8em; border-radius: 99em; background: rgba(0,0,0,0.45); font-weight: 700; font-variant-numeric: tabular-nums; }
 
-#card { position: absolute; right: 0; top: 0; bottom: 0; width: clamp(17em, 27vw, 30em); padding: 3.1em 0.5em 0.5em; display: flex; flex-direction: column; }
+#card { position: absolute; right: 0; top: 0; bottom: 0; width: var(--card-w); padding: 3.1em 0.5em 0.5em; display: flex; flex-direction: column; }
 #cardInner { flex: 1; overflow: auto; border-radius: 0.9em; background: var(--pad); color: var(--pad-text); box-shadow: 0 0.8em 2em rgba(0,0,0,0.55), inset 0 0 0 1px rgba(0,0,0,0.12);
   transform: rotate(0.4deg); }
 body.card-collapsed #card { display: none; }
@@ -257,8 +257,10 @@ body.card-collapsed #card { display: none; }
 .sc-bonus .sc-progress { color: rgba(60,60,60,0.6); font-family: var(--font-ui); font-size: 0.8em; }
 .sc-total th, .sc-total td { background: var(--pad-head); color: #fff; font-size: 1.05em; border-bottom: 0; }
 .sc-total td { color: #fff; font-family: var(--font-display); font-weight: 900; }
+.sc-total td.sc-active { background: var(--accent-2); color: #1a0f1f; }
+:root { --card-w: clamp(17em, calc(9em + var(--card-cols, 2) * 4.2em), 46vw); }
 
-#actions { position: absolute; left: 0; bottom: 0; right: clamp(17em, 27vw, 30em); display: flex; flex-direction: column; align-items: center; gap: 0.35em;
+#actions { position: absolute; left: 0; bottom: 0; right: var(--card-w); display: flex; flex-direction: column; align-items: center; gap: 0.35em;
   padding: 0.4em 0.6em max(0.6em, env(safe-area-inset-bottom)); background: linear-gradient(0deg, rgba(0,0,0,0.6), rgba(0,0,0,0)); }
 body.card-collapsed #actions { right: 0; }
 #status { min-height: 1.3em; font-weight: 700; text-shadow: 0 1px 3px #000; text-align: center; }
@@ -335,3 +337,6 @@ body.reduced-motion *, body.reduced-motion *::before, body.reduced-motion *::aft
 }
 body.arcade .version::after { content: " · arcade"; }
 body:not(.in-game) #gl { display: none; }
+.level { min-height: 3.8em; justify-content: center; }
+/* keep toasts centred over the table, not under the scorecard */
+body.in-game:not(.portrait):not(.card-collapsed) #toast { left: calc((100vw - var(--card-w)) / 2); }

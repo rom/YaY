@@ -267,7 +267,7 @@ class App {
     cv.classList.toggle('overlay', overlay);
     let handle;
     try {
-      handle = mod.playCinematic(kind, { canvas: cv, lang: S.get('lang'), sfx: (n, o) => snd.sfx(n, o), playerName: S.get('name') || t('player.you'), ...opts });
+      handle = mod.playCinematic(kind, { canvas: cv, lang: S.get('lang'), sfx: (n, o) => snd.sfx(n, o), playerName: S.get('name') || t('player.you'), ...opts, ...(this.cineDebug || {}) });
     } catch (e) { console.error(e); cv.classList.add('hidden'); return; }
     if (!overlay) {
       this.cine = handle;

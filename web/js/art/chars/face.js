@@ -103,8 +103,8 @@ export function drawHeadSkin(ctx, L, F, p, hp) {
   ctx.save();
   ctx.clip(hp);
   // shadow side + jaw underside
-  const sg = ctx.createLinearGradient(hw * 0.2, 0, hw * 1.05, 0);
-  sg.addColorStop(0, rgba(L.skinShadow, 0)); sg.addColorStop(1, rgba(L.skinShadow, 0.4));
+  const sg = ctx.createLinearGradient(hw * 0.05 + sy * hw * 0.5, 0, hw * 1.05, 0);
+  sg.addColorStop(0, rgba(L.skinShadow, 0)); sg.addColorStop(0.6, rgba(L.skinShadow, 0.22)); sg.addColorStop(1, rgba(L.skinShadow, 0.55));
   ctx.fillStyle = sg; ctx.fillRect(-hw * 1.2, -hh * 1.2, hw * 2.4, hh * 2.6);
   const jg = ctx.createLinearGradient(0, hh * 0.55, 0, hh * 1.05);
   jg.addColorStop(0, rgba(L.skinShadow, 0)); jg.addColorStop(1, rgba(L.skinShadow, 0.35));
@@ -119,6 +119,23 @@ export function drawHeadSkin(ctx, L, F, p, hp) {
       ctx.fillStyle = rg; ctx.fillRect(cx - hw * 0.4, cy - hw * 0.4, hw * 0.8, hw * 0.8);
     }
   }
+  // eye sockets + temples, cheekbone & forehead highlights
+  for (const s of [-1, 1]) {
+    const [ex, ey] = F.P(s * 0.4, 0.02);
+    const og = ctx.createRadialGradient(ex, ey, 0, ex, ey, hw * 0.5);
+    og.addColorStop(0, rgba(L.skinShadow, 0.16)); og.addColorStop(1, rgba(L.skinShadow, 0));
+    ctx.fillStyle = og; ctx.fillRect(ex - hw * 0.5, ey - hw * 0.5, hw, hw);
+    const [cx, cy] = F.P(s * 0.5, 0.3);
+    const cg = ctx.createRadialGradient(cx - hw * 0.05, cy - hh * 0.05, 0, cx, cy, hw * 0.3);
+    cg.addColorStop(0, `rgba(255,248,235,${s < 0 ? 0.22 : 0.1})`); cg.addColorStop(1, 'rgba(255,248,235,0)');
+    ctx.fillStyle = cg; ctx.fillRect(cx - hw * 0.35, cy - hw * 0.35, hw * 0.7, hw * 0.7);
+  }
+  {
+    const [fx, fy] = F.P(-0.15, -0.55);
+    const fg = ctx.createRadialGradient(fx, fy, 0, fx, fy, hw * 0.55);
+    fg.addColorStop(0, 'rgba(255,250,240,0.22)'); fg.addColorStop(1, 'rgba(255,250,240,0)');
+    ctx.fillStyle = fg; ctx.fillRect(fx - hw * 0.6, fy - hw * 0.6, hw * 1.2, hw * 1.2);
+  }
   // stubble / beard shadow
   if (L.stubble > 0) {
     const sp = new Path2D();
@@ -128,8 +145,8 @@ export function drawHeadSkin(ctx, L, F, p, hp) {
     ctx.fillStyle = fabric('stubble', 'rgba(0,0,0,0)', L.beardCol, '', 3); ctx.globalAlpha = 0.5 * L.stubble; ctx.fill(sp); ctx.globalAlpha = 1;
   }
   // rim light (back light from the right)
-  ctx.translate(-hw * 0.07, hh * 0.02);
-  ctx.strokeStyle = rgba(L.rim, 0.45); ctx.lineWidth = hw * 0.12; ctx.stroke(hp);
+  ctx.translate(-hw * 0.045, hh * 0.015);
+  ctx.strokeStyle = rgba(mix(L.rim, L.skinHi, 0.35), 0.3); ctx.lineWidth = hw * 0.07; ctx.stroke(hp);
   ctx.restore();
   ctx.strokeStyle = L.skinLine; ctx.lineWidth = 0.32; ctx.stroke(hp);
 }
@@ -165,7 +182,7 @@ function drawEye(ctx, L, F, p, sgn) {
   ctx.translate(ex, ey);
   // socket shading + eyeshadow
   const sock = ctx.createRadialGradient(0, -h * 0.3, h * 0.3, 0, -h * 0.2, w * 1.5);
-  sock.addColorStop(0, rgba(L.shadowCol || L.skinShadow, L.shadowCol ? 0.55 : 0.18));
+  sock.addColorStop(0, rgba(L.shadowCol || L.skinShadow, L.shadowCol ? 0.4 : 0.18));
   sock.addColorStop(1, rgba(L.shadowCol || L.skinShadow, 0));
   ctx.fillStyle = sock;
   ctx.beginPath(); ctx.ellipse(0, -h * 0.35, w * 1.45, h * 1.9, 0, 0, TAU); ctx.fill();
@@ -207,7 +224,7 @@ function drawEye(ctx, L, F, p, sgn) {
     }
     ctx.stroke();
     // pupil
-    const pr = ir * (0.42 + 0.06 * Math.sin(p.t * 0.7));
+    const pr = ir * (0.36 + 0.04 * Math.sin(p.t * 0.7));
     ctx.fillStyle = '#07050a';
     ctx.beginPath(); ctx.ellipse(ix, iy, pr * fxp, pr, 0, 0, TAU); ctx.fill();
     // upper lid shadow on the eyeball
@@ -331,11 +348,11 @@ export function drawNose(ctx, L, F, p) {
   sh.closePath();
   ctx.fillStyle = rgba(L.skinShadow, 0.22); ctx.fill(sh);
   // hook / long nose bridge line
-  if (L.noseType === 'hooked' || L.noseType === 'long' || Math.abs(F.sy) > 0.15) {
+  {
     ctx.beginPath();
     ctx.moveTo(bx + side * w * 0.2, by + w * 0.3);
     ctx.quadraticCurveTo(tx + side * w * (L.noseType === 'hooked' ? 0.9 : 0.5), (by + ty) / 2, tx + side * w * 0.55, ty - w * 0.35);
-    ctx.strokeStyle = rgba(L.skinShadow, 0.35); ctx.lineWidth = 0.22; ctx.stroke();
+    ctx.strokeStyle = rgba(L.skinShadow, L.noseType === 'hooked' || L.noseType === 'long' || Math.abs(F.sy) > 0.15 ? 0.4 : 0.22); ctx.lineWidth = 0.22; ctx.stroke();
   }
   // tip shading
   const tg = ctx.createRadialGradient(tx - w * 0.25, ty - w * 0.35, 0, tx, ty, w * 1.1);
@@ -511,7 +528,7 @@ export function drawSkinDetails(ctx, L, F, p) {
   }
   // freckles
   if (L.freckles.length) {
-    ctx.fillStyle = rgba(L.freckleCol, 0.55);
+    ctx.fillStyle = rgba(L.freckleCol, 0.45);
     ctx.beginPath();
     for (const [x, y, r] of L.freckles) { const [fx, fy] = F.P(x, y); ctx.moveTo(fx + r, fy); ctx.arc(fx, fy, r, 0, TAU); }
     ctx.fill();
@@ -594,12 +611,13 @@ function drawBeardShape(ctx, L, F, pts, col, hi, lo, p) {
     const yy = by + L.beardLen * F.hh * 0.8;
     for (const s of [-1, 1]) {
       const x0 = bx + s * F.hw * 0.18 + sway * 2;
-      for (let k = 0; k < 4; k++) {
-        ctx.fillStyle = k % 2 ? col : hi;
-        ctx.beginPath(); ctx.ellipse(x0, yy + k * 1.3, 0.85, 0.75, 0.3 * s, 0, TAU); ctx.fill();
-        ctx.strokeStyle = lo; ctx.lineWidth = 0.15; ctx.stroke();
+      for (let k = 0; k < 5; k++) {
+        ctx.fillStyle = k % 2 ? col : shade(col, 0.15);
+        ctx.beginPath(); ctx.ellipse(x0 + (k % 2 ? 0.2 : -0.2), yy + k * 0.95, 0.6, 0.45, (k % 2 ? 0.5 : -0.5), 0, TAU); ctx.fill();
+        ctx.strokeStyle = lo; ctx.lineWidth = 0.1; ctx.stroke();
       }
-      ctx.fillStyle = '#c7a14a'; ctx.beginPath(); ctx.roundRect(x0 - 0.75, yy + 5, 1.5, 1.2, 0.3); ctx.fill();
+      const bg = ctx.createLinearGradient(x0 - 0.6, 0, x0 + 0.6, 0); bg.addColorStop(0, '#fff0a0'); bg.addColorStop(0.5, '#d8a840'); bg.addColorStop(1, '#8a6010');
+      ctx.fillStyle = bg; ctx.beginPath(); ctx.roundRect(x0 - 0.55, yy + 4.6, 1.1, 1.1, 0.3); ctx.fill();
     }
   }
 }

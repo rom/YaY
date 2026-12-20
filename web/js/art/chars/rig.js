@@ -9,12 +9,12 @@ import { lerp, clamp, easeInOut, noise1, Spring, rng, win, easeOut, easeIn } fro
 export const DEFAULT = {
   lean: 0, bob: 0, shrug: 0, twist: 0, bend: 0,
   headTilt: 0, headYaw: 0, headPitch: 0,
-  Ls: 0.32, Lf: 0.55, Le: 1.75, Lff: 0.55, Lw: 0.1,
-  Rs: 0.32, Rf: 0.55, Re: 1.75, Rff: 0.55, Rw: 0.1,
+  Ls: 0.15, Lf: 0.35, Le: 1.05, Lff: 0.8, Lw: 0.15,
+  Rs: 0.15, Rf: 0.35, Re: 1.05, Rff: 0.8, Rw: 0.15,
   Lhip: 0, Rhip: 0, Lknee: 0, Rknee: 0, stance: 0,
   smile: 0.25, open: 0, brow: 0, angry: 0, sad: 0, eye: 1, happy: 0, teeth: 0, tongue: 0,
   gx: 0, gy: 0.15, blush: 0, browAsym: 0, smirk: 0, squint: 0,
-  cup: 0, cupTilt: 0, spill: 0,
+  cup: 0, cupTilt: 0, cupRot: 0, spill: 0,
   Lh: 'relaxed', Rh: 'relaxed',
 };
 const DISCRETE = ['Lh', 'Rh'];
@@ -35,8 +35,8 @@ export const POSES = {
   sit: { base: { Lhip: 1.45, Rhip: 1.45, Lknee: 1.45, Rknee: 1.45 }, anim(p, t) { POSES.idle.anim(p, t); } },
   think: {
     base: {
-      Rs: 0.42, Rf: 1.05, Re: 2.35, Rff: 0.15, Rw: -0.25, Rh: 'fist',
-      Ls: 0.25, Lf: 0.6, Le: 1.95, Lff: 0.45,
+      Rs: 0.3, Rf: 1.1, Re: -3.45, Rff: 0.3, Rw: 0.2, Rh: 'fist',
+      Ls: 0.2, Lf: 0.5, Le: 1.5, Lff: 0.7,
       headTilt: -0.12, headYaw: -0.15, headPitch: -0.12, gx: -0.65, gy: -0.7, brow: 0.35, browAsym: 0.6, smile: -0.05, smirk: 0.3, lean: 0.04,
     },
     anim(p, t) {
@@ -47,15 +47,14 @@ export const POSES = {
   },
   shake: {
     base: {
-      Rs: 0.55, Rf: 0.6, Re: 1.55, Rff: 0.35, Rh: 'cup', cup: 1, cupTilt: -0.15,
-      Ls: 0.3, Lf: 0.5, Le: 1.6, Lff: 0.6,
+      Rs: 0.35, Rf: 0.7, Re: -2.35, Rff: 0.3, Rh: 'cup', cup: 1, cupTilt: 0.35, cupRot: -0.15,
       smile: 0.55, smirk: 0.4, eye: 1.05, gx: 0.35, gy: 0.35, brow: 0.2, headTilt: 0.06, headYaw: 0.15, lean: -0.03,
     },
     anim(p, t, tp) {
       const k = Math.min(1, tp * 4);
       const s = Math.sin(t * 24);
       p.Re += 0.32 * s * k; p.Rs += 0.12 * Math.sin(t * 24 + 1.2) * k;
-      p.cupTilt += 0.35 * Math.sin(t * 24 + 0.6) * k;
+      p.cupRot += 0.35 * Math.sin(t * 24 + 0.6) * k;
       p.bob += 0.35 * Math.abs(s) * k;
       p.headTilt += 0.03 * s * k;
     },
@@ -63,18 +62,18 @@ export const POSES = {
   roll: {
     dur: 0.95,
     base: {
-      Rs: 0.35, Rf: 1.25, Re: 0.25, Rff: 1.2, Rh: 'cup', cup: 1, cupTilt: 2.2,
-      Ls: 0.32, Lf: 0.5, Le: 1.7, Lff: 0.5, lean: 0.05, smile: 0.6, open: 0.35, teeth: 0.6, eye: 1.15, brow: 0.45, gy: 0.6,
+      Rs: 0.3, Rf: 1.3, Re: 0, Rff: 1.3, Rh: 'cup', cup: 1, cupTilt: 2.0, lean: 0.05, smile: 0.6, open: 0.35, teeth: 0.6, eye: 1.15, brow: 0.45, gy: 0.6,
     },
     anim(p, t, tp) {
       // wind up (0..0.28) then throw (0.28..0.45) then follow-through
       const wind = win(tp, 0, 0.28), thr = easeOut(win(tp, 0.28, 0.46));
       const back = 1 - thr;
-      p.Rs = lerp(0.35, 1.25, wind * back);
-      p.Rf = lerp(1.25, 0.4, wind * back);
-      p.Re = lerp(0.25, 2.1, wind * back);
-      p.Rff = lerp(1.2, -0.2, wind * back);
-      p.cupTilt = lerp(2.2, -0.6, wind * back);
+      const k = wind * back;
+      p.Rs = lerp(0.3, 0.5, k);
+      p.Rf = lerp(1.3, -0.2, k);
+      p.Re = lerp(0, -2.1, k);
+      p.Rff = lerp(1.3, 0.1, k);
+      p.cupTilt = lerp(2.0, -0.3, k);
       p.spill = win(tp, 0.33, 0.8);
       p.lean += -0.06 * wind * back + 0.05 * thr;
       p.open = lerp(0.05, 0.4, thr);
@@ -82,7 +81,7 @@ export const POSES = {
   },
   cheer: {
     base: {
-      Rs: 2.55, Rf: 0.15, Re: 0.55, Rff: 0.1, Rh: 'fist', Ls: 2.55, Lf: 0.15, Le: 0.55, Lff: 0.1, Lh: 'fist',
+      Rs: 2.2, Rf: 0.2, Re: -0.6, Rff: 0.1, Rh: 'fist', Ls: 2.2, Lf: 0.2, Le: -0.6, Lff: 0.1, Lh: 'fist',
       smile: 1, open: 0.6, teeth: 1, happy: 0.55, brow: 0.6, headPitch: -0.15, blush: 0.4,
     },
     anim(p, t) {
@@ -94,7 +93,7 @@ export const POSES = {
   },
   yatzy: {
     base: {
-      Rs: 2.75, Rf: 0.1, Re: 0.25, Rff: 0, Rh: 'open', Ls: 2.75, Lf: 0.1, Le: 0.25, Lff: 0, Lh: 'open',
+      Rs: 2.55, Rf: 0.1, Re: -0.25, Rff: 0, Rh: 'open', Ls: 2.55, Lf: 0.1, Le: -0.25, Lff: 0, Lh: 'open',
       smile: 1, open: 1, teeth: 1, tongue: 0.6, happy: 0.85, brow: 0.9, headPitch: -0.3, blush: 0.7, shrug: 1.2,
     },
     anim(p, t) {
@@ -108,7 +107,7 @@ export const POSES = {
   },
   sad: {
     base: {
-      Rs: 0.12, Rf: 0.35, Re: 1.2, Rff: 0.75, Ls: 0.12, Lf: 0.35, Le: 1.2, Lff: 0.75,
+      Rs: 0.1, Rf: 0.25, Re: 0.7, Rff: 0.6, Ls: 0.1, Lf: 0.25, Le: 0.7, Lff: 0.6,
       shrug: -1.4, headPitch: 0.45, headTilt: 0.12, sad: 1, smile: -0.7, eye: 0.62, gy: 0.9, gx: -0.2, lean: 0.03,
     },
     anim(p, t) {
@@ -118,7 +117,7 @@ export const POSES = {
   },
   angry: {
     base: {
-      Rs: 0.45, Rf: 0.7, Re: 1.5, Rff: 0.6, Rh: 'fist', Ls: 0.45, Lf: 0.7, Le: 1.5, Lff: 0.6, Lh: 'fist',
+      Rs: 0.25, Rf: 0.5, Re: 1.0, Rff: 0.7, Rh: 'fist', Ls: 0.25, Lf: 0.5, Le: 1.0, Lff: 0.7, Lh: 'fist',
       angry: 1, smile: -0.6, open: 0.22, teeth: 1, eye: 1.05, squint: 0.3, lean: 0, headPitch: 0.15, blush: 0.75, shrug: 0.8, gy: 0.4,
     },
     anim(p, t) {
@@ -130,7 +129,7 @@ export const POSES = {
   },
   laugh: {
     base: {
-      Rs: 0.35, Rf: 0.5, Re: 1.95, Rff: 0.4, Rh: 'open', Ls: 0.6, Lf: 0.4, Le: 1.6, Lff: 0.45,
+      Rs: 0.2, Rf: 0.5, Re: 1.6, Rff: 0.5, Rh: 'flat', Ls: 0.15, Lf: 0.4, Le: 1.0, Lff: 0.8,
       smile: 1, open: 0.75, teeth: 1, tongue: 0.4, happy: 1, brow: 0.5, headPitch: -0.3, blush: 0.6,
     },
     anim(p, t) {
@@ -144,7 +143,7 @@ export const POSES = {
   wave: {
     dur: 2.2,
     base: {
-      Rs: 2.05, Rf: 0.25, Re: 1.15, Rff: 0.1, Rh: 'open', Rw: 0,
+      Rs: 1.45, Rf: 0.25, Re: -1.35, Rff: 0.1, Rh: 'open', Rw: 0,
       smile: 0.9, open: 0.3, teeth: 0.8, brow: 0.45, headTilt: 0.1, happy: 0.2, blush: 0.2,
     },
     anim(p, t) {
@@ -154,7 +153,7 @@ export const POSES = {
   },
   talk: {
     base: {
-      Ls: 0.45, Lf: 0.6, Le: 1.25, Lff: 0.8, Lh: 'open', Lw: -0.4, smile: 0.4, brow: 0.25,
+      Ls: 0.3, Lf: 0.6, Le: 1.0, Lff: 1.0, Lh: 'open', Lw: -0.4, smile: 0.4, brow: 0.25,
     },
     anim(p, t) {
       p.Le += 0.25 * noise1(t * 1.7, 1); p.Ls += 0.12 * noise1(t * 1.3, 2);
@@ -166,7 +165,7 @@ export const POSES = {
   point: {
     dur: 2,
     base: {
-      Rs: 0.5, Rf: 1.25, Re: 0.25, Rff: 1.25, Rh: 'point', Rw: 0,
+      Rs: 0.5, Rf: 1.45, Re: -0.6, Rff: 1.15, Rh: 'point', Rw: -0.2,
       smile: 0.55, smirk: 0.7, brow: 0.2, browAsym: 0.8, squint: 0.25, headTilt: -0.08, lean: 0.03, gy: 0.5,
     },
     anim(p, t, tp) {
@@ -177,25 +176,25 @@ export const POSES = {
   facepalm: {
     dur: 2.4,
     base: {
-      Rs: 0.42, Rf: 1.0, Re: 2.45, Rff: 0.35, Rh: 'flat', Rw: -0.15,
-      Ls: 0.2, Lf: 0.4, Le: 1.5, Lff: 0.6,
+      Rs: 0.6, Rf: 1.3, Re: -3.1, Rff: 0.2, Rh: 'flat', Rw: 0,
+      Ls: 0.15, Lf: 0.4, Le: 1.1, Lff: 0.7,
       headPitch: 0.4, headTilt: 0.2, eye: 0.0, sad: 0.6, smile: -0.4, shrug: -0.6,
     },
     anim(p, t) { p.headTilt += 0.05 * Math.sin(t * 2.4); p.Rw += 0.05 * Math.sin(t * 2.4); },
   },
   clap: {
     base: {
-      Rs: 0.4, Rf: 0.95, Re: 1.85, Rff: 0.7, Rh: 'flat', Ls: 0.4, Lf: 0.95, Le: 1.85, Lff: 0.7, Lh: 'flat',
+      Rs: 0.25, Rf: 0.9, Re: 1.35, Rff: 0.9, Rh: 'flat', Ls: 0.25, Lf: 0.9, Le: 1.35, Lff: 0.9, Lh: 'flat',
       smile: 0.85, open: 0.3, teeth: 0.8, happy: 0.35, brow: 0.4, blush: 0.3,
     },
     anim(p, t) {
       const c = 0.5 + 0.5 * Math.sin(t * 16);
-      p.Re += 0.45 * c - 0.3; p.Le += 0.45 * c - 0.3;
+      p.Re += 0.32 * c - 0.15; p.Le += 0.32 * c - 0.15;
       p.bob += 0.2 * c;
     },
   },
   walk: {
-    base: { twist: 0.55, Ls: 0.12, Lf: 0, Le: 0.25, Lff: 0, Rs: 0.12, Rf: 0, Re: 0.25, Rff: 0, smile: 0.45, gy: 0, headYaw: 0.45 },
+    base: { twist: 0.55, Ls: 0.08, Lf: 0, Le: 0.15, Lff: 0, Rs: 0.08, Rf: 0, Re: 0.15, Rff: 0, smile: 0.45, gy: 0, headYaw: 0.45 },
     anim(p, t) {
       const ph = t * 6.2;
       const s = Math.sin(ph);
@@ -204,7 +203,7 @@ export const POSES = {
       p.Rknee = Math.max(0, Math.sin(ph + 0.9)) * 0.95 + 0.08;
       p.Lf = -0.45 * s; p.Rf = 0.45 * s;
       p.Lff = p.Lf + 0.35; p.Rff = p.Rf + 0.35;
-      p.Le = 0.25 + 0.15 * Math.max(0, s); p.Re = 0.25 + 0.15 * Math.max(0, -s);
+      p.Le = 0.15 + 0.1 * Math.max(0, s); p.Re = 0.15 + 0.1 * Math.max(0, -s);
       p.headTilt += 0.03 * s; p.lean += 0.02 * s;
       p.shrug += 0.3 * Math.cos(ph * 2);
     },
@@ -212,7 +211,7 @@ export const POSES = {
   bow: {
     dur: 2.2,
     base: {
-      bend: 0.75, Rs: 0.3, Rf: 1.1, Re: 2.2, Rff: 0.4, Rh: 'flat', Ls: 0.85, Lf: -0.2, Le: 0.25, Lff: -0.3, Lh: 'open',
+      bend: 0.75, Rs: 0.2, Rf: 0.6, Re: 2.0, Rff: 0.4, Rh: 'flat', Ls: 0.9, Lf: -0.1, Le: 0.2, Lff: -0.2, Lh: 'open',
       headPitch: 0.55, smile: 0.5, eye: 0.35, happy: 0.2, Lhip: 0, Rhip: 0,
     },
     anim(p, t, tp) {

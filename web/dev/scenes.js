@@ -119,7 +119,7 @@ layout();
 build();
 
 // performance probe: average draw time of back+table+front over 120 frames
-window.__perf = (frames = 120) => {
+window.__perf = (frames = 120, flush = false) => {
   const ts = [];
   const n = +$('seats').value;
   for (let i = 0; i < 5; i++) { scene.drawBack(ctx, i / 60); scene.drawTable(ctx, i / 60); scene.drawFront(ctx, i / 60); }
@@ -131,6 +131,7 @@ window.__perf = (frames = 120) => {
     if (n) scene.seats(n);
     scene.drawTable(ctx, t);
     scene.drawFront(ctx, t);
+    if (flush) ctx.getImageData(0, 0, 1, 1); // force rasterisation each frame
     ts.push(performance.now() - a);
   }
   ctx.getImageData(0, 0, 1, 1); // flush

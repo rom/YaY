@@ -17,9 +17,9 @@ export function solve(L, p) {
     neck: [st * 1.6, -T],
     shY: -T + 3.0 - shrug * 0.7,
   };
-  sk.head = [sk.neck[0] + st * 1.2, -T - L.neckLen * (1 - 0.35 * bend) - L.hh * 0.62 + p.headPitch * 1.2 + bend * 3];
+  sk.head = [sk.neck[0] + st * 1.2, -T - L.neckLen * (1 - 0.35 * bend) - L.hh * 0.86 + p.headPitch * 1.2 + bend * 3];
   sk.shoulders = {};
-  for (const s of [-1, 1]) sk.shoulders[s] = [s * L.sw * wk + st * 0.6, sk.shY + (s * st > 0 ? 0.6 : 0)];
+  for (const s of [-1, 1]) sk.shoulders[s] = [s * (L.sw * wk - 1.3) + st * 0.6, sk.shY + 2.8 + (s * st > 0 ? 0.6 : 0)];
   // arms
   sk.arms = {};
   for (const s of [-1, 1]) {
@@ -61,22 +61,24 @@ function torsoPoints(L, sk, p) {
   const shL = sk.shoulders[-1], shR = sk.shoulders[1];
   const bellyOut = L.belly * 1.6;
   return [
-    [nx - nw, -T + 0.2],
-    [-sw * 0.62 + st, -T + 1.0 - p.shrug * 0.5],
-    [shL[0] + 0.5, shL[1] + 0.2],
-    [shL[0] - 0.9, shL[1] + 3.2],
-    [-cw - 0.3, -T + 10],
+    [nx - nw, -T + 0.1],
+    [-sw * 0.55 + st, -T + 1.3 - p.shrug * 0.5],
+    [shL[0] - 0.1, shL[1] - 2.6],
+    [shL[0] - 1.7, shL[1] - 0.6],
+    [shL[0] - 2.0, shL[1] + 2.7],
+    [-cw - 0.2, -T + 11.5],
     [-ww - bellyOut, -T + 18 + L.belly * 2],
     [-hw, -1],
     [-hw - 0.2, 6],
     [hw + 0.2, 6],
     [hw, -1],
     [ww + bellyOut, -T + 18 + L.belly * 2],
-    [cw + 0.3, -T + 10],
-    [shR[0] + 0.9, shR[1] + 3.2],
-    [shR[0] - 0.5, shR[1] + 0.2],
-    [sw * 0.62 + st, -T + 1.0 - p.shrug * 0.5],
-    [nx + nw, -T + 0.2],
+    [cw + 0.2, -T + 11.5],
+    [shR[0] + 2.0, shR[1] + 2.7],
+    [shR[0] + 1.7, shR[1] - 0.6],
+    [shR[0] + 0.1, shR[1] - 2.6],
+    [sw * 0.55 + st, -T + 1.3 - p.shrug * 0.5],
+    [nx + nw, -T + 0.1],
   ];
 }
 
@@ -94,12 +96,11 @@ function necklinePath(L, sk, type, depth = 1) {
     case 'collar': p.moveTo(nx - nw, -T); p.lineTo(nx, -T + 4.2 * depth); p.lineTo(nx + nw, -T); break;
     default: p.moveTo(nx - nw, -T); p.quadraticCurveTo(nx, -T + 2.6, nx + nw, -T); break; // crew
   }
-  p.lineTo(nx + nw, -T - 3); p.lineTo(nx - nw, -T - 3);
   p.closePath();
   return p;
 }
 
-function shadeTorso(ctx, L, sk, path, col) {
+function shadeTorso(ctx, L, sk, path, col, rimPath = path) {
   const { T } = sk;
   ctx.save();
   ctx.clip(path);
@@ -118,20 +119,20 @@ function shadeTorso(ctx, L, sk, path, col) {
   ctx.fillStyle = bg; ctx.fillRect(-L.sw * 1.5, -6, L.sw * 3, 12);
   // rim light on the right
   ctx.translate(-0.8, 0.2);
-  ctx.strokeStyle = rgba(L.rim, 0.35); ctx.lineWidth = 1.4; ctx.stroke(path);
+  ctx.strokeStyle = rgba(mix(L.rim, col, 0.4), 0.22); ctx.lineWidth = 1.0; ctx.stroke(rimPath);
   ctx.restore();
 }
 
 function folds(ctx, L, sk, col, strength = 1) {
   const { T } = sk;
-  const dk = rgba(deep(col, 0.55), 0.35 * strength), lt = rgba(shade(col, 0.4), 0.22 * strength);
+  const dk = rgba(deep(col, 0.55), 0.26 * strength), lt = rgba(shade(col, 0.4), 0.1 * strength);
   ctx.lineCap = 'round';
   ctx.lineWidth = 0.32;
   const fx = sk.st * 1.2;
   const lines = [
     // armpit pull folds
-    [-L.cw + 0.5, -T + 9, -L.cw * 0.4 + fx, -T + 12, -L.cw * 0.3 + fx, -T + 16],
-    [L.cw - 0.5, -T + 9, L.cw * 0.45 + fx, -T + 11.5, L.cw * 0.35 + fx, -T + 15],
+    [-L.cw + 0.3, -T + 11, -L.cw * 0.7 + fx, -T + 12.5, -L.cw * 0.55 + fx, -T + 15],
+    [L.cw - 0.3, -T + 11, L.cw * 0.72 + fx, -T + 12.2, L.cw * 0.6 + fx, -T + 14.5],
     // waist compression folds
     [-L.ww * 0.8, -5, -L.ww * 0.2 + fx, -6.5, L.ww * 0.2 + fx, -4.5],
     [-L.ww * 0.5, -2.5, fx, -3.8, L.ww * 0.7, -2.2],
@@ -153,12 +154,13 @@ function bustShading(ctx, L, sk, col) {
   const fx = sk.st * 1.5;
   ctx.save();
   for (const s of [-1, 1]) {
-    const cx = s * L.cw * 0.48 + fx, cy = -T + 10.5;
-    const g = ctx.createRadialGradient(cx - 1, cy - 1.5, 0.5, cx, cy, L.cw * 0.6);
-    g.addColorStop(0, rgba(shade(col, 0.35), 0.35 * L.bust)); g.addColorStop(1, rgba(shade(col, 0.35), 0));
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, L.cw * 0.6, 0, TAU); ctx.fill();
-    ctx.strokeStyle = rgba(deep(col, 0.6), 0.35 * L.bust); ctx.lineWidth = 0.35; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(cx - L.cw * 0.42, cy + 1.6); ctx.quadraticCurveTo(cx, cy + 4.2 * L.bust + 0.5, cx + L.cw * 0.42, cy + 1.4); ctx.stroke();
+    const cx = s * L.cw * 0.45 + fx, cy = -T + 10.5;
+    const g = ctx.createRadialGradient(cx - 0.8, cy - 1.2, 0.3, cx, cy, L.cw * 0.42);
+    g.addColorStop(0, rgba(shade(col, 0.4), 0.16 * L.bust)); g.addColorStop(1, rgba(shade(col, 0.4), 0));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, L.cw * 0.42, 0, TAU); ctx.fill();
+    const sg = ctx.createLinearGradient(0, cy + 1.2, 0, cy + 3.6);
+    sg.addColorStop(0, rgba(deep(col, 0.6), 0)); sg.addColorStop(1, rgba(deep(col, 0.6), 0.22 * L.bust));
+    ctx.fillStyle = sg; ctx.beginPath(); ctx.ellipse(cx, cy + 2.4, L.cw * 0.4, 1.3 * L.bust + 0.4, 0, 0, Math.PI); ctx.fill();
   }
   ctx.restore();
 }
@@ -296,7 +298,7 @@ export function drawTorso(ctx, L, sk, p) {
     if (top === 'tank') { ctx.beginPath(); for (const s of [-1, 1]) { ctx.moveTo(fx + s * L.neckW * 2.0, -T + 1.2); ctx.lineTo(fx + s * L.sw * 0.62, -T + 0.9); } ctx.stroke(); }
   }
   if (top === 'overalls') drawOveralls(ctx, L, sk, O);
-  shadeTorso(ctx, L, sk, garment, col);
+  shadeTorso(ctx, L, sk, garment, col, sil);
   // outline of the garment
   ctx.strokeStyle = rgba(deep(col, 0.7), 0.9); ctx.lineWidth = 0.32; ctx.stroke(sil);
   // ---- jacket / vest layer
@@ -408,7 +410,7 @@ function drawJacket(ctx, L, sk, p, O) {
     ctx.beginPath(); ctx.moveTo(-L.cw * 0.8, -T + 6); ctx.quadraticCurveTo(-L.cw * 0.5, -T + 12, -L.ww * 0.7, -2); ctx.stroke();
   }
   ctx.restore();
-  shadeTorso(ctx, L, sk, path, col);
+  shadeTorso(ctx, L, sk, path, col, sil);
   // lapels
   const lap = J === 'smoking' ? 'shawl' : J === 'vest' || J === 'cardigan' ? null : J === 'leather' ? 'biker' : 'notch';
   const lapCol = O.lapelCol || (J === 'smoking' ? shade(col, -0.25) : shade(col, -0.08));
@@ -545,7 +547,8 @@ export function drawTattoo(ctx, kind, x, y, s) {
 }
 
 // ------------------------------------------------------------------ arms & hands
-export function drawArm(ctx, L, sk, arm, p) {
+export function drawArm(ctx, L, sk, arm, p, part = 'all') {
+  const doUp = part !== 'fore', doFo = part !== 'upper';
   const O = L.outfit;
   const { S, E, W, side } = arm;
   const r0 = L.armR, r1 = L.armR * 0.8, r2 = L.armR * 0.6;
@@ -554,16 +557,17 @@ export function drawArm(ctx, L, sk, arm, p) {
   const sleevePat = O.jacket && O.jacket !== 'vest' ? L.jacketPattern : L.topPattern;
   const loose = O.wideSleeve ? 1.4 : 0.55;
   // drop shadow onto the torso
-  ctx.save();
-  ctx.translate(0.6, 0.9);
-  ctx.fillStyle = 'rgba(15,0,15,0.16)';
-  ctx.fill(limbPath(S[0], S[1], r0 + 0.5, E[0], E[1], r1 + 0.4));
-  ctx.fill(limbPath(E[0], E[1], r1 + 0.4, W[0], W[1], r2 + 0.4));
-  ctx.restore();
+  if (doFo) {
+    ctx.save();
+    ctx.translate(0.6, 0.9);
+    ctx.fillStyle = 'rgba(15,0,15,0.16)';
+    ctx.fill(limbPath(E[0], E[1], r1 + 0.4, W[0], W[1], r2 + 0.4));
+    ctx.restore();
+  }
   const skinUp = limbPath(S[0], S[1], r0, E[0], E[1], r1, 0.25);
   const skinFo = limbPath(E[0], E[1], r1 * 0.95, W[0], W[1], r2, 0.35);
   // puff sleeves (gown)
-  if (O.puff) {
+  if (O.puff && doUp) {
     const g = ctx.createRadialGradient(S[0] - 1, S[1] - 1, 0.5, S[0], S[1] + 1, r0 * 2.2);
     g.addColorStop(0, shade(O.color, 0.35)); g.addColorStop(1, deep(O.color, 0.3));
     ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(S[0] + side * 0.6, S[1] + 1.5, r0 * 1.8, r0 * 1.6, 0, 0, TAU); ctx.fill();
@@ -580,6 +584,7 @@ export function drawArm(ctx, L, sk, arm, p) {
     ctx.strokeStyle = rgba(deep(sleeveCol, 0.7), 0.9); ctx.lineWidth = 0.3; ctx.stroke(path);
   };
   // --- upper arm
+  if (doUp) {
   paintSkin(skinUp, S, E, r0);
   if (L.armTattoo && sleeveLen < 0.6) drawTattoo(ctx, L.armTattoo, lerp(S[0], E[0], 0.62), lerp(S[1], E[1], 0.62), 0.8);
   if (sleeveLen > 0) {
@@ -594,6 +599,8 @@ export function drawArm(ctx, L, sk, arm, p) {
       ctx.beginPath(); ctx.moveTo(e[0] + nx * rr - dx / l * 0.6, e[1] + ny * rr - dy / l * 0.6); ctx.lineTo(e[0] - nx * rr - dx / l * 0.6, e[1] - ny * rr - dy / l * 0.6); ctx.stroke();
     }
   }
+  }
+  if (!doFo) return;
   // --- forearm
   const foreCovered = sleeveLen >= 0.75;
   if (!foreCovered || sleeveLen < 1) paintSkin(skinFo, E, W, r1);

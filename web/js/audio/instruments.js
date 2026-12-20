@@ -282,10 +282,45 @@ function malletNoise(d, sr, amt, bright) {
   for (let i = 0; i < Math.min(d.length, sr * 0.02); i++) { lp += k * ((rnd() * 2 - 1) - lp); d[i] += lp * amt * Math.exp(-i / (sr * 0.004)); }
 }
 
+// analogue-style section voices rendered to buffers (much cheaper than live
+// oscillators for stabs and chords): detuned polyBLEP saws -> SVF lowpass with
+// envelope -> amp envelope (sustain held to the end, release by the player)
+function polyblep(t, dt) {
+  if (t < dt) { t /= dt; return t + t - t * t - 1; }
+  if (t > 1 - dt) { t = (t - 1) / dt; return t * t + t + t + 1; }
+  return 0;
+}
+function section(d, sr, f, v, { det = [-6, 6], cutBase = 2.5, cutEnv = 3, envDec = 0.1, q = 0.6, att = 0.02, vib = 0, formant = 0, sub = 0 } = {}) {
+  const ph = det.map((_, k) => (k * 0.618 + 0.11) % 1);
+  const inc = det.map((c) => f * Math.pow(2, c / 1200) / sr);
+  let low = 0, band = 0;
+  const n = d.length;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    let x = 0;
+    const vm = vib ? 1 + 0.003 * Math.sin(TAU * 5.3 * t) * Math.min(1, t / 0.4) : 1;
+    for (let k = 0; k < ph.length; k++) {
+      const dt = inc[k] * vm;
+      x += 2 * ph[k] - 1 - polyblep(ph[k], dt);
+      ph[k] += dt; if (ph[k] >= 1) ph[k] -= 1;
+    }
+    x /= ph.length;
+    const cut = clamp(f * cutBase * (0.6 + 0.6 * v) * (1 + cutEnv * v * Math.exp(-t / envDec)), 80, sr * 0.22);
+    const F = 2 * Math.sin(Math.PI * cut / sr);
+    low += F * band; const high = x - low - q * band; band += F * high;
+    const a = Math.min(1, t / att) * (0.85 + 0.15 * Math.exp(-t / 0.25));
+    d[i] = low * a;
+  }
+  if (formant) filt(d, 'peaking', formant, 2, 6, sr);
+}
+const brassBuf = (d, sr, f, v) => { section(d, sr, f, v, { det: [-5, 4, 9], cutBase: 3, cutEnv: 2.5, envDec: 0.09, q: 0.9, att: 0.025, vib: 1 }); };
+const saxSectBuf = (d, sr, f, v) => section(d, sr, f, v, { det: [-7, 0, 7], cutBase: 2.4, cutEnv: 1.2, envDec: 0.12, q: 1.1, att: 0.03, vib: 1, formant: 750 });
+const stringsMarcBuf = (d, sr, f, v) => section(d, sr, f, v, { det: [-8, -2, 5, 9], cutBase: 4, cutEnv: 1.5, envDec: 0.06, q: 0.5, att: 0.012 });
+
 // name -> {render, sr, dur(f), layers, gain, rel}
 export const BUFFER_INSTS = {
-  ep: { render: ep, sr: 32000, dur: (f) => clamp(5 * Math.pow(220 / f, 0.45), 1.6, 5), layers: 2, gain: 0.5, rel: 0.25 },
-  piano: { render: piano, sr: 32000, dur: (f) => clamp(6 * Math.pow(160 / f, 0.5), 1.2, 6), layers: 2, gain: 0.75, rel: 0.3 },
+  ep: { render: ep, sr: 24000, dur: (f) => clamp(5 * Math.pow(220 / f, 0.45), 1.6, 5), layers: 2, gain: 0.5, rel: 0.25 },
+  piano: { render: piano, sr: 24000, dur: (f) => clamp(6 * Math.pow(160 / f, 0.5), 1.2, 6), layers: 2, gain: 0.75, rel: 0.3 },
   nylon: { render: guitarNylon, sr: 32000, dur: (f) => clamp(4 * Math.pow(196 / f, 0.3), 1.5, 4.5), layers: 2, gain: 0.7, rel: 0.12 },
   steel: { render: guitarSteel, sr: 32000, dur: () => 4, layers: 2, gain: 0.6, rel: 0.12 },
   jazzgtr: { render: guitarJazz, sr: 32000, dur: () => 3.2, layers: 2, gain: 0.7, rel: 0.1 },
@@ -307,6 +342,9 @@ export const BUFFER_INSTS = {
   steelpan: { render: steelpan, sr: 32000, dur: () => 2.2, layers: 1, gain: 0.38, rel: 0.3 },
   kalimba: { render: kalimba, sr: 32000, dur: () => 2, layers: 1, gain: 0.45, rel: 0.3 },
   timpani: { render: timpani, sr: 22050, dur: () => 3.5, layers: 2, gain: 0.9, rel: 0.6 },
+  brass: { render: brassBuf, sr: 32000, dur: () => 2.6, layers: 2, gain: 0.38, rel: 0.1 },
+  saxsect: { render: saxSectBuf, sr: 32000, dur: () => 2.6, layers: 1, gain: 0.42, rel: 0.1 },
+  stringsMarc: { render: stringsMarcBuf, sr: 32000, dur: () => 1.5, layers: 1, gain: 0.32, rel: 0.12 },
 };
 
 // ---------------------------------------------------------------------------
@@ -579,11 +617,8 @@ export const LIVE_INSTS = {
   acid: { waves: [{ type: 'sawtooth' }], filter: { type: 'lowpass', kf: 3, min: 180, max: 4000, Q: 14, env: 10, dec: 0.12 }, env: { a: 0.004, d: 0.18, s: 0.5, r: 0.04 }, gain: 0.22, glide: 0.06 },
   // chordal
   strings: { waves: [{ type: 'sawtooth', det: -7 }, { type: 'sawtooth', det: 7 }], filter: { type: 'lowpass', kf: 5, min: 1200, max: 4200, Q: 0.4 }, env: { a: 0.35, d: 0.6, s: 0.85, r: 0.7 }, vib: { rate: 5.3, cents: 6, delay: 0.4 }, gain: 0.07 },
-  stringsMarc: { waves: [{ type: 'sawtooth', det: -6 }, { type: 'sawtooth', det: 6 }], filter: { type: 'lowpass', kf: 6, min: 1800, max: 6000, Q: 0.5, env: 1.5, dec: 0.08 }, env: { a: 0.012, d: 0.12, s: 0.45, r: 0.12 }, gain: 0.08 },
   synthpad: { waves: [{ type: 'sawtooth', det: -12 }, { type: 'sawtooth', det: 12 }, { type: 'triangle', oct: -1, g: 0.4 }], filter: { type: 'lowpass', kf: 3, min: 600, max: 2600, Q: 1.5 }, env: { a: 0.6, d: 1, s: 0.8, r: 1.2 }, gain: 0.05 },
   choir: { waves: [{ type: 'sawtooth', det: -5 }, { type: 'sawtooth', det: 6 }], formants: [[700, 5, 1], [1150, 7, 0.6], [2600, 8, 0.25]], env: { a: 0.4, d: 0.5, s: 0.9, r: 0.8 }, vib: { rate: 5, cents: 12, delay: 0.3 }, gain: 0.22 },
-  brass: { waves: [{ type: 'sawtooth', det: -4 }, { type: 'sawtooth', det: 5 }], filter: { type: 'lowpass', kf: 3.5, min: 600, max: 5200, Q: 1, env: 3, dec: 0.09 }, env: { a: 0.03, d: 0.2, s: 0.7, r: 0.1 }, gain: 0.09, scoop: 35 },
-  saxsect: { waves: [{ type: 'sawtooth', det: -5 }, { type: 'sawtooth', det: 6 }], filter: { type: 'lowpass', kf: 3, min: 800, max: 3200, Q: 1.3, env: 1.5, dec: 0.12 }, formants: [[700, 2.5, 1]], env: { a: 0.03, d: 0.2, s: 0.75, r: 0.1 }, gain: 0.14, scoop: 40 },
   organ: { half: true, waves: [{ h: 'organJazz' }], env: { a: 0.006, d: 0.05, s: 1, r: 0.05 }, gain: 0.075, click: 0.05 },
   organGospel: { half: true, waves: [{ h: 'organGospel' }], env: { a: 0.005, d: 0.05, s: 1, r: 0.06 }, gain: 0.06, click: 0.06 },
   organSoft: { half: true, waves: [{ h: 'organSoft' }], env: { a: 0.02, d: 0.05, s: 1, r: 0.12 }, gain: 0.08 },
@@ -617,7 +652,7 @@ export class InstrumentBank {
     this.ctx = engine.ctx;
     this.cache = new Map();      // key -> AudioBuffer (tonal), LRU
     this.cacheSamples = 0;
-    this.maxSamples = 14e6;      // ~56 MB of float32
+    this.maxSamples = 16e6;      // ~64 MB of float32
     this.drums = new Map();
     this.waves = new Map();
     this.rnd = mulberry32(1234);
@@ -730,12 +765,12 @@ export class InstrumentBank {
     g.gain.setValueAtTime(amp, when);
     const total = b.duration;
     const end = when + Math.min(dur, total);
+    src.connect(g); g.connect(dest);
+    src.start(when);
     if (dur < total - 0.02) {
       g.gain.setTargetAtTime(0, end, spec.rel / 4);
       src.stop(end + spec.rel * 1.5 + 0.02);
     }
-    src.connect(g); g.connect(dest);
-    src.start(when);
   }
 
   _playDrum(ev, when, dest) {

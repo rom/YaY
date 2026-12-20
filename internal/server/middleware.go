@@ -14,7 +14,7 @@ import (
 // permissionsPolicy disables powerful features the game never uses and keeps
 // the ones it does (gamepad, fullscreen, autoplay of music) to its own origin.
 const permissionsPolicy = "accelerometer=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), " +
-	"magnetometer=(), microphone=(), midi=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), " +
+	"magnetometer=(), microphone=(), midi=(), payment=(), usb=(), serial=(), hid=(), " +
 	"screen-wake-lock=(self), fullscreen=(self), gamepad=(self), autoplay=(self)"
 
 // securityHeaders sets the headers every response carries. X-Frame-Options

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YaY – character &amp; cinematic preview (dev)</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #14121a; color: #e8e4f0; font: 14px/1.4 system-ui, sans-serif; }
+  header { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; background: #1e1a28ee; border-bottom: 1px solid #333; }
+  header h1 { font-size: 16px; margin: 0 12px 0 0; }
+  button, select { background: #2c2840; color: #fff; border: 1px solid #4a4466; border-radius: 6px; padding: 5px 10px; font: inherit; cursor: pointer; }
+  button:hover { background: #3a3456; }
+  #stageWrap { display: flex; gap: 12px; padding: 12px; flex-wrap: wrap; }
+  #stage { width: min(100%, 900px); aspect-ratio: 16 / 9; background: radial-gradient(#4a3a5a, #15101c); border-radius: 10px; }
+  #info { flex: 1 1 260px; min-width: 240px; }
+  #info img, #info canvas { margin: 4px; }
+  #grid { display: grid; gap: 6px; padding: 12px; }
+  .cell { background: radial-gradient(circle at 50% 35%, #3a3350, #1a1622); border-radius: 8px; text-align: center; font-size: 11px; cursor: pointer; }
+  .cell canvas { display: block; width: 100%; }
+  .cell span { display: block; padding: 2px 0 4px; opacity: .8; }
+  #cine { position: fixed; inset: 0; width: 100vw; height: 100vh; display: none; z-index: 10; background: #000; }
+  #cine.on { display: block; }
+  #portraits { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 12px 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>YaY characters</h1>
+  <label>Mode <select id="mode"><option value="poses">one character, all poses</option><option value="chars">all characters, one pose</option></select></label>
+  <label>Character <select id="charSel"></select></label>
+  <label>Pose <select id="poseSel"></select></label>
+  <label>Framing <select id="framing"><option>seated</option><option>full</option></select></label>
+  <span>Cinematics:</span>
+  <span id="cineBtns"></span>
+</header>
+<div id="stageWrap">
+  <canvas id="stage"></canvas>
+  <div id="info"></div>
+</div>
+<div id="portraits"></div>
+<div id="grid"></div>
+<canvas id="cine"></canvas>
+<script type="module" src="characters.js"></script>
+</body>
+</html>

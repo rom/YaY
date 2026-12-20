@@ -23,6 +23,8 @@ export class Scorecard {
     const g = this.game;
     if (!g) return;
     const rs = g.rs;
+    document.documentElement.style.setProperty('--card-cols', String(g.players.length * rs.columns.length));
+    requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
     clear(this.root);
     const multi = rs.columns.length > 1;
     const head = h('tr', {}, h('th.sc-cat', { scope: 'col' }, h('span.sc-title', { text: tr(rs.short) })));

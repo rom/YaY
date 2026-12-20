@@ -646,7 +646,7 @@ function drawFire(ctx, t, sc) {
   const s = fb.w;
   const f = flicker(t, 3);
   // room flicker light
-  glow(ctx, fb.x + fb.w / 2, fb.y + fb.h * 0.6, s * 3.2, '#ff8a30', 0.12 + f * 0.12);
+  glow(ctx, fb.x + fb.w / 2, fb.y + fb.h * 0.6, s * 2.6, '#ff8a30', 0.12 + f * 0.12);
   glow(ctx, fb.x + fb.w / 2, fb.y + fb.h * 1.25, s * 1.6, '#ff9a40', 0.18 + f * 0.1, 2, 0.3);
   glow(ctx, fb.x + fb.w / 2, fb.y + fb.h * 1.9, s * 0.45, '#ff9a40', 0.2 + f * 0.15, 2, 2.4);
   ctx.save();

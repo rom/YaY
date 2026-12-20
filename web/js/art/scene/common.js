@@ -634,17 +634,28 @@ export function plant(g, x, y, s, rng, o = {}) {
     const ls = s * (kind === 'palm' ? 0.28 : kind === 'fern' ? 0.2 : 0.17) * rng.range(0.75, 1.15);
     const col = mix(leaf, leaf2, rng());
     if (kind === 'palm' || kind === 'fern') {
-      const segs = kind === 'palm' ? 9 : 12;
-      for (let k = 0; k < segs; k++) {
-        const t = 0.3 + (k / segs) * 0.7;
-        const px = bx + (ex - bx) * t, py = by + (ey - by) * t + Math.sin(t * Math.PI) * -s * 0.03;
+      const segs = kind === 'palm' ? 16 : 14;
+      const sag = s * (kind === 'palm' ? 0.12 : 0.05);
+      const midx = bx + (ex - bx) * 0.5, midy = by + (ey - by) * 0.5 - sag;
+      const P2 = (t) => [ (1 - t) * (1 - t) * bx + 2 * (1 - t) * t * midx + t * t * ex, (1 - t) * (1 - t) * by + 2 * (1 - t) * t * midy + t * t * ey ];
+      for (let k = 2; k < segs; k++) {
+        const t = k / segs;
+        const [px, py] = P2(t), [qx, qy] = P2(Math.min(1, t + 0.05));
+        const da = Math.atan2(qy - py, qx - px);
+        const ll = ls * (kind === 'palm' ? 1.25 : 1) * Math.sin(Math.min(1, t * 1.15) * Math.PI) * (0.85 + rng() * 0.3);
         for (const sd of [-1, 1]) {
-          const la = a + sd * (kind === 'palm' ? 1.1 : 0.9) + 0.35;
-          const ll = ls * (1 - t * 0.6);
-          g.strokeStyle = col; g.lineWidth = Math.max(1, s * (kind === 'palm' ? 0.014 : 0.01));
-          g.beginPath(); g.moveTo(px, py); g.quadraticCurveTo(px + Math.cos(la) * ll * 0.5, py + Math.sin(la) * ll * 0.2, px + Math.cos(la) * ll, py + Math.sin(la) * ll * 0.6 + ll * 0.3); g.stroke();
+          const la = da + sd * (kind === 'palm' ? 1.05 : 0.95) + (kind === 'palm' ? 0.35 : 0.2);
+          const tx = px + Math.cos(la) * ll, ty = py + Math.sin(la) * ll * 0.8 + ll * (kind === 'palm' ? 0.35 : 0.15);
+          const nx = -Math.sin(la) * ll * 0.09, ny = Math.cos(la) * ll * 0.09;
+          g.fillStyle = mix(shade(col, -0.25), shade(col, 0.2), (sd > 0 ? 0.6 : 0.3) + rng() * 0.3);
+          g.beginPath(); g.moveTo(px, py);
+          g.quadraticCurveTo((px + tx) / 2 + nx, (py + ty) / 2 + ny, tx, ty);
+          g.quadraticCurveTo((px + tx) / 2 - nx, (py + ty) / 2 - ny, px, py);
+          g.fill();
         }
       }
+      g.strokeStyle = shade(col, -0.3); g.lineWidth = Math.max(1, s * 0.01);
+      g.beginPath(); g.moveTo(bx, by); g.quadraticCurveTo(midx, midy, ex, ey); g.stroke();
     } else {
       g.save(); g.translate(ex, ey); g.rotate(a + Math.PI / 2 + rng.range(-0.5, 0.5));
       const gr = lg(g, -ls * 0.6, 0, ls * 0.6, 0, [[0, shade(col, -0.25)], [0.5, col], [1, shade(col, 0.15)]]);

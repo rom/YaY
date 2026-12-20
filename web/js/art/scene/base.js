@@ -5,6 +5,20 @@ import {
 
 const MAX_PIXELS = 3840 * 2160 * 1.15; // cap per cached layer (4K TV with dpr 2 would otherwise be 33 Mpx)
 
+// Draw a cached layer snapped to whole device pixels. When the layer's resolution matches the device
+// resolution this becomes a plain copy (no resampling), which is ~10x cheaper on software rasterisers.
+function blit(ctx, img, x, y, w, h) {
+  const T = ctx.getTransform();
+  if (T.b !== 0 || T.c !== 0) { ctx.drawImage(img, x, y, w, h); return; }
+  const dx = Math.round(T.a * x + T.e), dy = Math.round(T.d * y + T.f);
+  let dw = Math.round(T.a * w), dh = Math.round(T.d * h);
+  if (Math.abs(dw - img.width) <= 2 && Math.abs(dh - img.height) <= 2) { dw = img.width; dh = img.height; }
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(img, dx, dy, dw, dh);
+  ctx.restore();
+}
+
 export class Scene {
   constructor(id, mod, opts = {}) {
     this.id = id;
@@ -37,7 +51,7 @@ export class Scene {
   seats(n) {
     const L = this.L;
     if (!L) return [];
-    n = clamp(Math.floor(n || 1), 1, 3);
+    n = clamp(Math.floor(n || 1), 1, 8);
     const st = L.st;
     // full standing height; limited by the stage width so n characters fit side by side
     const hByW = (st.w * 0.94) / (0.42 * (n - 1) + 0.36);
@@ -63,20 +77,20 @@ export class Scene {
     const m = this.m;
     ctx.save();
     ctx.translate(cam.x * 0.45, cam.y * 0.45);
-    ctx.drawImage(this.layers.back, -m, -m, this.w + 2 * m, this.h + 2 * m);
+    blit(ctx, this.layers.back, -m, -m, this.w + 2 * m, this.h + 2 * m);
     if (this.mod.animBack) this.mod.animBack(ctx, t, this);
     ctx.restore();
     if (this.layers.mid || this.mod.animMid) {
       ctx.save();
       ctx.translate(cam.x, cam.y);
-      if (this.layers.mid) ctx.drawImage(this.layers.mid, -m, -m, this.w + 2 * m, this.h + 2 * m);
+      if (this.layers.mid) blit(ctx, this.layers.mid, -m, -m, this.w + 2 * m, this.h + 2 * m);
       if (this.mod.animMid) this.mod.animMid(ctx, t, this);
       ctx.restore();
     }
   }
   drawTable(ctx, t) {
     this._ensure(ctx);
-    ctx.drawImage(this.layers.table, 0, 0, this.w, this.h);
+    blit(ctx, this.layers.table, 0, 0, this.w, this.h);
     if (this.mod.animTable) { ctx.save(); this.mod.animTable(ctx, t, this); ctx.restore(); }
   }
   drawFront(ctx, t) {
@@ -85,11 +99,11 @@ export class Scene {
     const m = this.m;
     if (this.layers.fore) {
       ctx.save(); ctx.translate(cam.x * 1.6, cam.y * 1.6);
-      ctx.drawImage(this.layers.fore, -m, -m, this.w + 2 * m, this.h + 2 * m);
+      blit(ctx, this.layers.fore, -m, -m, this.w + 2 * m, this.h + 2 * m);
       ctx.restore();
     }
     if (this.mod.animFront) { ctx.save(); this.mod.animFront(ctx, t, this); ctx.restore(); }
-    if (this.layers.front) ctx.drawImage(this.layers.front, 0, 0, this.w, this.h);
+    if (this.layers.front) blit(ctx, this.layers.front, 0, 0, this.w, this.h);
   }
   dispose() {
     if (this.layers) for (const k in this.layers) { const c = this.layers[k]; if (c) { c.width = 0; c.height = 0; } }
@@ -186,8 +200,14 @@ export function stdTable(g, sc, o) {
   const top = [[cx - fw, farY], [cx + fw, farY], [cx + nw, nearY], [cx - nw, nearY]];
   // soft contact shadow under table onto floor/whatever is below
   g.save();
-  g.fillStyle = lg(g, 0, nearY, 0, sc.h, [[0, rgba(o.under || '#000000', 0.85)], [1, rgba(o.under || '#000000', 0.95)]]);
-  poly(g, [[cx - nw * 1.02, nearY], [cx + nw * 1.02, nearY], [cx + nw * 1.08, sc.h + 2], [cx - nw * 1.08, sc.h + 2]]);
+  // dark under the table close to the edge, fading out further down (stage may end well above the canvas bottom)
+  const uc = o.under || '#000000', uEnd = Math.max(nearY + 2, Math.min(sc.h, nearY + L.st.h * 0.22));
+  const ug = lg(g, 0, nearY, 0, uEnd, [[0, rgba(uc, 0.85)], [0.5, rgba(uc, 0.6)], [1, rgba(uc, 0.18)]]);
+  g.fillStyle = ug;
+  poly(g, [[cx - nw * 1.02, nearY], [cx + nw * 1.02, nearY], [cx + nw * 1.08, uEnd], [cx - nw * 1.08, uEnd]]);
+  g.fill();
+  g.fillStyle = rgba(uc, 0.18);
+  poly(g, [[cx - nw * 1.08, uEnd - 0.5], [cx + nw * 1.08, uEnd - 0.5], [cx + nw * 1.12, sc.h + 2], [cx - nw * 1.12, sc.h + 2]]);
   g.fill();
   // apron / front edge
   const ap = [[cx - nw, nearY - cr * 0.3], [cx + nw, nearY - cr * 0.3], [cx + nw * 1.004, nearY + th], [cx - nw * 1.004, nearY + th]];

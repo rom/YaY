@@ -51,7 +51,7 @@ function parseChord(tok, keyPc) {
 }
 
 /** "Imaj7 vi7 | ii7 V7 | I:3 V7:1" -> chords with absolute beat positions. */
-export function buildHarmony(prog, keyPc, bpb, reps = 1) {
+export function buildHarmony(prog, keyPc, bpb, reps = 1, keyScale = null) {
   const bars = prog.split('|').map((s) => s.trim()).filter(Boolean);
   const chords = [];
   let b = 0;
@@ -65,6 +65,10 @@ export function buildHarmony(prog, keyPc, bpb, reps = 1) {
       for (const c of parsed) {
         const d = c.beats || each;
         const prev = chords[chords.length - 1];
+        if (keyScale) { // diatonic chords use the key's scale for passing notes
+          const ks = keyScale.map((x) => (x + keyPc) % 12);
+          if (c.tones.every((t) => ks.includes(t))) c.scale = ks;
+        }
         if (prev && prev.root === c.root && prev.q === c.q && prev.b + prev.d === b) prev.d += d; // merge ties
         else chords.push({ ...c, b, d });
         b += d;
@@ -136,6 +140,7 @@ function chordPcs(ch, style) {
       if (sev != null) rel.push(sev);
       if (ext != null) { rel.push(ext); if (rel.length > 4) rel.splice(rel.indexOf(fifth), 1); }
   }
+  rel = rel.map((x) => x % 12).sort((a, b) => a - b); // stack in pitch order -> close voicings
   return [...new Set(rel.map((x) => (x + ch.root) % 12))];
 }
 
@@ -419,7 +424,8 @@ export class Composer {
     let key = this.keyPc;
     if (kind === 'B' && S.bKey) key = (key + S.bKey + 12) % 12;
     if (kind === 'A' && S.lift && this.loop % 2 === 1 && this.pos > 4) key = (key + S.lift) % 12;
-    const H = buildHarmony(base, key, bpb, reps);
+    const minor = /^[b#]?(i|iv|vi|v)[^iIvV]/.test(S.progA.trim() + ' ') && S.progA.trim()[0] === 'i';
+    const H = buildHarmony(base, key, bpb, reps, S.keyScale || (minor ? (S.dorian ? DOR : AEO) : ION));
     // intros/breaks may be shorter than prog: cut to 4 bars if progression is long
     let beats = H.beats;
     if ((kind === 'intro' || kind === 'break') && H.bars > 4 && !S.longIntro) {
@@ -586,8 +592,8 @@ export class Composer {
           case 'b7': m = root + 10; break;
           case '7': m = root + (c.ints.includes(11) ? 11 : c.ints.includes(10) ? 10 : 12); break;
           case '8': m = root + 12; break;
-          case 'N': m = nearestPc(root, nextC.root, lo, hi); break;
-          case 'A': { const nr = nearestPc(root, nextC.root, lo + 1, hi - 1); m = nr + (r() < 0.5 ? -1 : 1); break; }
+          case 'N': m = nearestPc(prevRoot, nextC.root, lo, lo + 12); break;
+          case 'A': { const nr = nearestPc(prevRoot, nextC.root, lo, lo + 12); m = nr + (r() < 0.5 ? -1 : 1); if (m < lo) m = nr + 1; break; }
           default: m = root;
         }
         while (m > hi) m -= 12;
@@ -890,19 +896,22 @@ export class Composer {
     const { bars, bpb, r, chordAt } = ctx;
     const S = this.spec;
     const [lo0, hi0] = this._range(inst);
-    const lo = lo0 + (up > 0 ? 2 : 0), hi = hi0;
+    const mid = Math.round((lo0 + hi0) / 2) + (up || 0);
+    const lo = Math.max(lo0, mid - 9), hi = Math.min(hi0, mid + 10); // comfortable singing register
     const mb = this._motifBeats();
     const units = Math.floor((bars * bpb) / mb);
     const M = this.motifs;
     const varAmt = 0.15 + 0.1 * Math.min(3, this.loop) + (ctx.kind === 'B' ? 0.1 : 0);
     const plans = [['a', 'a2', 'b', 'c'], ['a', 'b', 'a', 'c'], ['a', 'a2', 'a', 'c'], ['a', 'b', 'b2', 'c']];
     const plan = plans[(this.count + (S.seed || 0)) % plans.length];
-    const center = Math.round((lo + hi) / 2) + (up || 0);
+    const center = mid;
     let cur = this.lastLead && ctx.kind !== 'intro' ? clamp(this.lastLead, lo + 3, hi - 3) : center;
     const scaleOverride = S.scale === 'blues' ? BLUES.map((x) => (x + ctx.key) % 12) : S.scale === 'pent' ? MAJPENT.map((x) => (x + ctx.key) % 12) : null;
     const primary = motif === 'b' ? M.b : motif === 'c' ? M.c : M.a;
     const secondary = motif === 'b' ? M.a : M.b;
     let seqShift = 0;
+    let repeats = 0;
+    let lastEnd = 0;
     for (let u = 0; u < units; u++) {
       const slot = plan[u % 4];
       const phraseEnd = u % 4 === 3;
@@ -937,8 +946,12 @@ export class Composer {
           const t0 = cur + (m.start + seqShift * (slot === 'a2' ? 1 : 0)) * 2;
           m2 = nearestOf(t0, tones, lo, hi);
         } else {
+          // register gravity: drift back towards the middle of the range
+          if ((cur < center - 6 && n.s < 0) || (cur > center + 6 && n.s > 0)) { if (r() < 0.65) n.s = -n.s; }
           m2 = scaleStep(cur, n.s, scale);
-          if (strong) m2 = nearestOf(m2, tones, lo, hi);
+          if (strong) m2 = nearestOf(m2, tones, lo, hi, n.s > 0 && m2 > cur ? 1 : n.s < 0 && m2 < cur ? -1 : 0) ?? m2;
+          if (strong && n.s !== 0 && m2 === cur) m2 = nearestOf(cur + n.s, tones, lo, hi, n.s > 0 ? 1 : -1);
+          if (m2 === cur && repeats >= 1 && n.s === 0) m2 = scaleStep(cur, ctx.r() < 0.5 ? 1 : -1, scale);
         }
         // keep inside range by reflecting
         if (m2 > hi) m2 = nearestOf(m2 - 12 < lo ? hi - 2 : m2 - 12, tones, lo, hi);
@@ -946,12 +959,14 @@ export class Composer {
         // ornaments
         const extra = {};
         if (S.bends && !strong && r() < 0.25) extra.bend = 1;
-        if (S.grace && n.d >= 0.75 && r() < 0.18 && b > 0.2) ctx.push(b - 0.08, 0.08, inst, scaleStep(m2, 1, scale), 0.45, role);
-        if (S.chromatic && strong && k > 0 && n.d >= 0.5 && r() < 0.22 && b > 0.5) ctx.push(b - 0.5, 0.45, inst, m2 - 1, 0.55, role);
+        if (S.grace && n.d >= 0.75 && r() < 0.18 && b > 0.2 && b - 0.1 >= lastEnd - 0.02) ctx.push(b - 0.08, 0.08, inst, scaleStep(m2, 1, scale), 0.45, role);
+        if (S.chromatic && strong && n.d >= 0.5 && r() < 0.3 && b > 0.5 && b - 0.5 >= lastEnd - 0.01) ctx.push(b - 0.5, 0.45, inst, m2 + (r() < 0.7 ? -1 : 1), 0.55, role);
         const prevN = cur;
+        repeats = m2 === cur ? repeats + 1 : 0;
         const art = S.legato ? 0.98 : 0.9;
         const vel = (strong ? 0.78 : 0.64) + (n.cad ? 0.05 : 0) + (ctx.kind === 'B' ? 0.05 : 0);
         ctx.push(b, n.d * art, inst, m2, vel * (S.leadVel || 1), role, (S.glide ? { from: prevN, ...extra } : extra));
+        lastEnd = b + n.d;
         cur = m2;
       });
     }

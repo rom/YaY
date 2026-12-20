@@ -28,11 +28,23 @@ function strokeStrands(ctx, L, list, width = 0.2) {
   }
 }
 function sheen(ctx, L, F, cx, cy, rx, ry, a0 = -2.5, a1 = -1.25, k = 1) {
+  // anisotropic highlight: soft band + many short bright strand strokes across it
   ctx.lineCap = 'round';
-  ctx.strokeStyle = rgba(L.hairSheen, 0.28 * k); ctx.lineWidth = F.hh * 0.16;
+  ctx.strokeStyle = rgba(L.hairSheen, 0.1 * k); ctx.lineWidth = F.hh * 0.12;
   ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, a0, a1); ctx.stroke();
-  ctx.strokeStyle = rgba(L.hairSheen, 0.45 * k); ctx.lineWidth = F.hh * 0.045;
-  ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, a0 + 0.12, a1 - 0.12); ctx.stroke();
+  const R = L.strandRand;
+  ctx.strokeStyle = rgba(L.hairSheen, 0.42 * k); ctx.lineWidth = F.hh * 0.018;
+  ctx.beginPath();
+  const n = 16;
+  for (let i = 0; i < n; i++) {
+    const a = a0 + (a1 - a0) * (i + R[i % R.length] * 0.8) / n;
+    const d = 1 + (R[(i * 5 + 2) % R.length] - 0.5) * 0.12;
+    const l = F.hh * (0.08 + R[(i * 3 + 1) % R.length] * 0.12);
+    const x = cx + Math.cos(a) * rx * d, y = cy + Math.sin(a) * ry * d;
+    const nx = Math.cos(a), ny = Math.sin(a);
+    ctx.moveTo(x - nx * l, y - ny * l); ctx.quadraticCurveTo(x - ny * l * 0.2, y + nx * l * 0.2, x + nx * l, y + ny * l);
+  }
+  ctx.stroke();
 }
 function outline(ctx, L, path, w = 0.3) { ctx.strokeStyle = rgba(L.hairLine, 0.85); ctx.lineWidth = w; ctx.stroke(path); }
 
@@ -44,7 +56,7 @@ function capPath(F, v, sideY, hairline, shiftK = 0.12) {
   const d = Math.asin(clamp((sideY * hh - cy) / ry, -0.99, 0.99));
   const p = new Path2D();
   p.ellipse(cx, cy, rx, ry, 0, Math.PI - d, TAU + d, false);
-  for (const [x, y] of hairline) { const q = F.P(x, y); p.lineTo(q[0], q[1]); }
+  spline(hairline.map(([x, y]) => F.P(x, y)), false, 0.5, p, false);
   p.closePath();
   return { p, rx, ry, cx, cy };
 }
@@ -87,6 +99,32 @@ function fringeStrands(F, L, pts, n, dir = 1) {
     out.push([sx, sy, lerp(sx, ex, 0.55) + dir * F.hw * 0.15, lerp(sy, ey, 0.4), ex, ey]);
   }
   return out;
+}
+
+/** leaf-shaped hair locks hanging over the forehead / framing the face. list: [x, y, len, angle, width, curl] (normalized) */
+export function locks(ctx, L, F, p, list) {
+  const { hw, hh } = F;
+  const sw = (p.hairSway || 0) * 0.5;
+  for (const [x, y, len, ang, w, curl = 0.2] of list) {
+    const [bx, by] = F.P(x, y);
+    const a = ang + sw;
+    const tx = bx + Math.sin(a) * len * hh, ty = by + Math.cos(a) * len * hh;
+    const nx = Math.cos(a), ny = -Math.sin(a);
+    const W = w * hw;
+    const cx = (bx + tx) / 2 + nx * curl * hw, cy = (by + ty) / 2 + ny * curl * hw;
+    const path = new Path2D();
+    path.moveTo(bx - nx * W, by - ny * W);
+    path.quadraticCurveTo(cx - nx * W * 0.6, cy - ny * W * 0.6, tx, ty);
+    path.quadraticCurveTo(cx + nx * W * 0.9, cy + ny * W * 0.9, bx + nx * W, by + ny * W);
+    path.closePath();
+    hairShadow(ctx, L, path, F, 0.7);
+    hairFill(ctx, L, path, by - 1, ty);
+    ctx.strokeStyle = rgba(L.hairLo, 0.55); ctx.lineWidth = 0.15;
+    ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(cx, cy, tx, ty); ctx.stroke();
+    ctx.strokeStyle = rgba(L.hairSheen, 0.3); ctx.lineWidth = 0.12;
+    ctx.beginPath(); ctx.moveTo(bx - nx * W * 0.4, by - ny * W * 0.4); ctx.quadraticCurveTo(cx - nx * W * 0.4, cy - ny * W * 0.4, tx, ty); ctx.stroke();
+    outline(ctx, L, path, 0.22);
+  }
 }
 
 /** forehead ambient occlusion under hair */
@@ -202,41 +240,48 @@ function bumpyCircle(cx, cy, r, n, amp, seed = 0, ry = r) {
   return spline(pts, true, 0.6);
 }
 function curlTexture(ctx, L, cx, cy, rx, ry, n, size) {
+  // tight curls rendered as little shaded spheres: shadow pass, body pass, highlight arcs
   const R = L.strandRand;
-  ctx.lineCap = 'round';
-  for (let pass = 0; pass < 2; pass++) {
-    ctx.beginPath();
-    for (let i = pass; i < n; i += 2) {
-      const a = R[i % R.length] * TAU, d = Math.sqrt(R[(i * 7 + 3) % R.length]);
-      const x = cx + Math.cos(a) * rx * d, y = cy + Math.sin(a) * ry * d;
-      const s = size * (0.7 + R[(i * 11) % R.length] * 0.6);
-      ctx.moveTo(x + s, y); ctx.arc(x, y, s, 0, Math.PI * (1.2 + R[(i * 13) % R.length]));
-    }
-    ctx.strokeStyle = pass ? rgba(L.hairHi, 0.5) : rgba(L.hairLo, 0.7);
-    ctx.lineWidth = size * 0.45;
-    ctx.stroke();
+  const pts = [];
+  for (let i = 0; i < n; i++) {
+    const a = R[i % R.length] * TAU, d = Math.sqrt(R[(i * 7 + 3) % R.length]);
+    pts.push([cx + Math.cos(a) * rx * d, cy + Math.sin(a) * ry * d, size * (0.75 + R[(i * 11) % R.length] * 0.5)]);
   }
+  ctx.fillStyle = rgba(L.hairLo, 0.55);
+  ctx.beginPath(); for (const [x, y, s] of pts) { ctx.moveTo(x + s * 1.25, y + s * 0.3); ctx.arc(x + s * 0.25, y + s * 0.3, s, 0, TAU); } ctx.fill();
+  ctx.fillStyle = rgba(L.hair, 0.9);
+  ctx.beginPath(); for (const [x, y, s] of pts) { ctx.moveTo(x + s, y); ctx.arc(x, y, s, 0, TAU); } ctx.fill();
+  ctx.strokeStyle = rgba(L.hairHi, 0.55); ctx.lineWidth = size * 0.28; ctx.lineCap = 'round';
+  ctx.beginPath(); for (const [x, y, s] of pts) { ctx.moveTo(x - s * 0.65 * 0.7, y - s * 0.65 * 0.7); ctx.arc(x, y, s * 0.65, Math.PI * 1.15, Math.PI * 1.6); } ctx.stroke();
+  ctx.strokeStyle = rgba(L.hairLine, 0.35); ctx.lineWidth = size * 0.15;
+  ctx.beginPath(); for (const [x, y, s] of pts) { ctx.moveTo(x + s * 0.9, y + s * 0.4); ctx.arc(x, y, s * 0.98, 0.4, 1.9); } ctx.stroke();
 }
 
 function braidChain(ctx, L, x0, y0, x1, y1, w, n, sway) {
+  // underlying strand
+  ctx.strokeStyle = L.hairLo; ctx.lineWidth = w * 1.3; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(lerp(x0, x1, 0.5) + sway * 0.3, lerp(y0, y1, 0.5), x1 + sway, y1); ctx.stroke();
   for (let i = 0; i < n; i++) {
     const u = i / (n - 1);
     const x = lerp(x0, x1, u) + sway * u * u, y = lerp(y0, y1, u);
-    const ww = w * (1 - u * 0.35);
-    ctx.save(); ctx.translate(x, y); ctx.rotate(i % 2 ? 0.5 : -0.5);
-    const g = ctx.createLinearGradient(-ww, -ww, ww, ww);
-    g.addColorStop(0, L.hairHi); g.addColorStop(0.5, L.hair); g.addColorStop(1, L.hairLo);
+    const ww = w * (1 - u * 0.3);
+    const side = i % 2 ? 1 : -1;
+    ctx.save(); ctx.translate(x + side * ww * 0.22, y); ctx.rotate(side * 0.55);
+    const g = ctx.createLinearGradient(0, -ww * 0.6, 0, ww * 0.6);
+    g.addColorStop(0, L.hairHi); g.addColorStop(0.55, L.hair); g.addColorStop(1, L.hairLo);
     ctx.fillStyle = g;
-    ctx.beginPath(); ctx.ellipse(0, 0, ww, ww * 0.62, 0, 0, TAU); ctx.fill();
-    ctx.strokeStyle = rgba(L.hairLine, 0.7); ctx.lineWidth = 0.18; ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(0, 0, ww * 0.72, ww * 0.46, 0, 0, TAU); ctx.fill();
+    ctx.strokeStyle = rgba(L.hairLine, 0.5); ctx.lineWidth = 0.12; ctx.stroke();
+    ctx.strokeStyle = rgba(L.hairLo, 0.5); ctx.lineWidth = 0.08; ctx.beginPath(); ctx.moveTo(-ww * 0.5, 0); ctx.quadraticCurveTo(0, -ww * 0.15, ww * 0.55, 0.05); ctx.stroke();
     ctx.restore();
   }
   // tie + tuft
   const ex = x1 + sway, ey = y1;
-  ctx.fillStyle = L.hairTie || '#d33f5c';
-  ctx.beginPath(); ctx.roundRect(ex - w * 0.45, ey + w * 0.2, w * 0.9, w * 0.45, w * 0.2); ctx.fill();
   ctx.fillStyle = L.hair;
-  ctx.beginPath(); ctx.moveTo(ex - w * 0.4, ey + w * 0.6); ctx.quadraticCurveTo(ex, ey + w * 2.4, ex + w * 0.5, ey + w * 0.6); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(ex - w * 0.4, ey + w * 0.5); ctx.quadraticCurveTo(ex - w * 0.3, ey + w * 2.0, ex + w * 0.1, ey + w * 2.3); ctx.quadraticCurveTo(ex + w * 0.3, ey + w * 1.6, ex + w * 0.45, ey + w * 0.5); ctx.fill();
+  ctx.strokeStyle = rgba(L.hairLo, 0.6); ctx.lineWidth = 0.1; ctx.stroke();
+  ctx.fillStyle = L.hairTie || '#d33f5c';
+  ctx.beginPath(); ctx.roundRect(ex - w * 0.45, ey + w * 0.2, w * 0.9, w * 0.4, w * 0.2); ctx.fill();
 }
 
 // ------------------------------------------------------------------ styles
@@ -295,12 +340,17 @@ function capStyle(opts) {
       if (!opts.noSheen) sheen(ctx, L, F, cap.cx - hw * 0.1, cap.cy + hh * 0.05, cap.rx * 0.82, cap.ry * 0.82, -2.6, -1.3, opts.sheenK ?? 1);
       ctx.restore();
       outline(ctx, L, cap.p);
+      if (opts.locks) locks(ctx, L, F, p, typeof opts.locks === 'function' ? opts.locks(L) : opts.locks);
       if (opts.post) opts.post(ctx, L, F, p, cap);
     },
   };
 }
 
-S.short = capStyle({ v: 0.1, top: -0.55, part: -0.35, strands: 36 });
+S.short = capStyle({
+  v: 0.12, part: -0.35, originX: -0.35, strands: 40, curl: 0.3,
+  hairline() { return [[0.97, 0.18], [0.9, -0.12], [0.84, -0.42], [0.62, -0.55], [0.3, -0.6], [0, -0.64], [-0.3, -0.62], [-0.62, -0.56], [-0.85, -0.42], [-0.9, -0.12], [-0.97, 0.18]]; },
+  locks: [[0.2, -0.72, 0.22, 0.5, 0.2, 0.15], [0.45, -0.68, 0.18, 0.75, 0.16, 0.1], [-0.05, -0.74, 0.2, 0.35, 0.18, 0.12], [0.62, -0.6, 0.12, 0.9, 0.12, 0.05]],
+});
 S.buzz = capStyle({ v: 0.03, top: -0.6, texture: 'buzz', sheenK: 0.4, sideY: 0.05 });
 S.fade = capStyle({
   v: 0.14, top: -0.6, sideY: 0.12, texture: 'kinky', fade: true, sheenK: 0.35,
@@ -317,6 +367,7 @@ S.slick = capStyle({
 });
 S.sidepart = capStyle({
   v: 0.16, top: -0.5, part: -0.45, originX: -0.45, originY: -1.05, strands: 38, curl: 0.35,
+  locks: [[0.1, -0.72, 0.35, 1.25, 0.22, 0.25], [0.35, -0.66, 0.25, 1.1, 0.16, 0.2]],
   hairline(F, L) {
     const pts = [[0.95, 0.12], [0.92, -0.2], [0.82, -0.42], [0.6, -0.36], [0.3, -0.46], [0, -0.55], [-0.3, -0.62], [-0.6, -0.6], [-0.86, -0.42], [-0.92, -0.15], [-0.95, 0.12]];
     return pts;
@@ -324,6 +375,7 @@ S.sidepart = capStyle({
 });
 S.messy = capStyle({
   v: 0.2, strands: 40, curl: 0.5, originX: 0, originY: -1.05,
+  locks: [[-0.4, -0.62, 0.3, 0.3, 0.16, 0.2], [-0.1, -0.66, 0.34, -0.2, 0.16, -0.15], [0.25, -0.64, 0.3, 0.35, 0.15, 0.2], [0.55, -0.55, 0.22, 0.5, 0.12, 0.1]],
   hairline(F, L) {
     const R = L.strandRand; const pts = [[0.97, 0.2], [0.93, -0.1], [0.85, -0.35]];
     for (let i = 0; i <= 8; i++) { const x = 0.7 - i * 0.175; pts.push([x, -0.42 + (i % 2 ? 0.12 : -0.02) + R[i] * 0.06]); }
@@ -359,6 +411,7 @@ S.pompadour = capStyle({
 });
 S.pixie = capStyle({
   v: 0.14, sideY: 0.25, originX: -0.4, originY: -1.0, strands: 36, curl: 0.3,
+  locks: [[-0.3, -0.62, 0.38, 0.9, 0.2, 0.2], [0.0, -0.55, 0.3, 0.8, 0.16, 0.15], [0.85, -0.1, 0.4, -0.05, 0.08, 0.1], [-0.85, -0.1, 0.4, 0.05, 0.08, -0.1]],
   hairline(F) { return [[0.95, 0.25], [0.88, -0.1], [0.78, -0.3], [0.6, -0.32], [0.35, -0.25], [0.05, -0.32], [-0.3, -0.45], [-0.6, -0.55], [-0.82, -0.42], [-0.92, 0.0], [-0.9, 0.3], [-0.97, 0.25]]; },
 });
 S.bob = capStyle({
@@ -474,6 +527,7 @@ S.puffs = capStyle({
 });
 S.bun = capStyle({
   v: 0.08, top: -0.6, originX: 0, originY: -1.2, strands: 40, curl: 0.02,
+  locks: (L) => L.age > 60 ? [[-0.7, -0.45, 0.4, -0.1, 0.08, -0.2], [0.72, -0.42, 0.3, 0.15, 0.07, 0.15]] : [[-0.66, -0.48, 0.6, -0.05, 0.1, -0.25], [0.68, -0.46, 0.55, 0.1, 0.09, 0.2]],
   pre(ctx, L, F, p) {
     const { hw, hh } = F;
     const cx = F.sy * hw * 0.1, cy = -hh * (L.bunLow ? 0.75 : 1.12), r = hw * 0.5;
@@ -497,6 +551,7 @@ S.bun = capStyle({
 });
 S.ponytail = capStyle({
   v: 0.09, top: -0.6, originX: 0.2, originY: -0.9, strands: 40, curl: 0.05,
+  locks: [[-0.64, -0.5, 0.75, -0.06, 0.09, -0.25], [0.62, -0.52, 0.55, 0.1, 0.08, 0.2]],
   back(ctx, L, F, p) {
     const { hw, hh } = F;
     const sw = (p.hairSway || 0) * hw * 1.4 - (p.headTilt || 0) * hh * 1.5;
@@ -530,7 +585,7 @@ S.braids = {
     sheen(ctx, L, F, cap.cx, cap.cy + hh * 0.05, cap.rx * 0.82, cap.ry * 0.82, -2.6, -1.3);
     ctx.restore(); outline(ctx, L, cap.p);
     const sw = (p.hairSway || 0) * hw * 1.0 - (p.headTilt || 0) * hh * 1.5;
-    for (const s of [-1, 1]) braidChain(ctx, L, s * hw * 1.0, hh * 0.25, s * hw * 1.25, hh * 2.6, hw * 0.3, 9, sw);
+    for (const s of [-1, 1]) braidChain(ctx, L, s * hw * 1.0, hh * 0.25, s * hw * 1.2, hh * 2.6, hw * 0.27, 14, sw);
   },
 };
 S.locs = {
@@ -590,7 +645,7 @@ S.mohawk = {
 S.hijab = {
   back(ctx, L, F, p) {
     const { hw, hh } = F;
-    const path = spline([[0, -hh * 1.22], [hw * 1.2, -hh * 0.75], [hw * 1.32, hh * 0.3], [hw * 1.45, hh * 1.3], [hw * 2.3, hh * 2.3], [hw * 1.5, hh * 3.1], [0, hh * 3.0], [-hw * 1.5, hh * 3.1], [-hw * 2.3, hh * 2.3], [-hw * 1.45, hh * 1.3], [-hw * 1.32, hh * 0.3], [-hw * 1.2, -hh * 0.75]], true, 0.5);
+    const path = spline([[0, -hh * 1.22], [hw * 1.2, -hh * 0.75], [hw * 1.32, hh * 0.3], [hw * 1.4, hh * 1.3], [hw * 1.6, hh * 2.2], [0, hh * 2.6], [-hw * 1.6, hh * 2.2], [-hw * 1.4, hh * 1.3], [-hw * 1.32, hh * 0.3], [-hw * 1.2, -hh * 0.75]], true, 0.5);
     const g = ctx.createLinearGradient(-hw, -hh, hw, hh * 3);
     g.addColorStop(0, shade(L.wrapCol, 0.2)); g.addColorStop(0.5, L.wrapCol); g.addColorStop(1, shade(L.wrapCol, -0.4));
     ctx.fillStyle = g; ctx.fill(path);
@@ -599,7 +654,7 @@ S.hijab = {
   front(ctx, L, F, p) {
     const { hw, hh, sy } = F;
     const sx = sy * hw * 0.15;
-    const outer = [[0, -hh * 1.2], [hw * 1.2, -hh * 0.72], [hw * 1.3, hh * 0.3], [hw * 1.4, hh * 1.25], [hw * 1.8, hh * 2.1], [0, hh * 2.4], [-hw * 1.8, hh * 2.1], [-hw * 1.4, hh * 1.25], [-hw * 1.3, hh * 0.3], [-hw * 1.2, -hh * 0.72]];
+    const outer = [[0, -hh * 1.2], [hw * 1.2, -hh * 0.72], [hw * 1.3, hh * 0.3], [hw * 1.42, hh * 1.25], [hw * 1.75, hh * 2.15], [hw * 1.3, hh * 2.75], [0, hh * 2.95], [-hw * 1.3, hh * 2.75], [-hw * 1.75, hh * 2.15], [-hw * 1.42, hh * 1.25], [-hw * 1.3, hh * 0.3], [-hw * 1.2, -hh * 0.72]];
     const path = spline(outer, true, 0.5);
     const face = [[sx, -hh * 0.66], [hw * 0.78 + sx, -hh * 0.45], [hw * 0.93 + sx, hh * 0.25], [hw * 0.62 + sx * 1.5, hh * 0.85], [sx * 2, hh * 1.06], [-hw * 0.62 + sx * 1.5, hh * 0.85], [-hw * 0.93 + sx, hh * 0.25], [-hw * 0.78 + sx, -hh * 0.45]];
     spline(face, true, 0.5, path);
