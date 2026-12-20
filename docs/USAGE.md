@@ -20,8 +20,9 @@ title screen offers:
 | **Help** | the built-in manual: basics, all rule sets, controls, campaign, difficulty |
 | **Exit to arcade** | only when running inside the Arcade launcher |
 
-The language can be switched between English and Swedish on the title
-screen or under Settings. If you leave the title screen alone, the demo
+To switch between English and Swedish, click a flag in the top-right corner
+of the title screen, or use **Settings → General → Language**. The choice is
+saved in the browser; the server default comes from `-lang`. If you leave the title screen alone, the demo
 starts by itself after 60 seconds (configurable, or off).
 
 ## A turn
