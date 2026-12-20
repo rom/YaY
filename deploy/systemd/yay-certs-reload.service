@@ -1,0 +1,7 @@
+[Unit]
+Description=Reload the YaY TLS certificate
+After=yay.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/systemctl reload yay.service

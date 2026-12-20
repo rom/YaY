@@ -1,0 +1,8 @@
+body { font: 15px/1.4 system-ui, sans-serif; background: #17131d; color: #eee; margin: 0; padding: 1rem 2rem; }
+h1 { margin: 0 0 .2rem; } h2 { margin: 1.5rem 0 .5rem; font-size: 1.1rem; color: #f5c96b; }
+.controls { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: .4rem; }
+button { background: #2c2438; color: #eee; border: 1px solid #4b3d5e; border-radius: 6px; padding: .45rem .6rem; text-align: left; cursor: pointer; }
+button:hover { background: #3b3050; } button.on { background: #6b3fa0; border-color: #b58ce6; }
+button small { display: block; color: #b9a9cc; font-size: .75rem; }
+#now { color: #f5c96b; }

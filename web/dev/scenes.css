@@ -1,0 +1,6 @@
+html,body{margin:0;height:100%;background:#111;color:#ddd;font:13px system-ui,sans-serif;overflow:hidden}
+#bar{position:fixed;top:0;left:0;right:0;z-index:2;display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:6px 10px;background:rgba(0,0,0,.6)}
+#bar.hidden{display:none}
+#wrap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+canvas{display:block;background:#000}
+#fps{margin-left:auto;font-variant-numeric:tabular-nums}

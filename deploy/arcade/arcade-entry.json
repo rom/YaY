@@ -1,0 +1,188 @@
+{
+  "id": "yay",
+  "title": "YaY – Yet another Yatzi",
+  "tagline": "Roll, hold, score – Yatzy with style",
+  "description": "The classic dice game in six rulesets (Yatzy, Yahtzee, Maxi Yatzy, Forced Yatzy, Triple Yatzy and Generala) against animated opponents across a 40-level campaign with a boss every ten levels. Play in a living room, café, garden, bar, lounge, club, terrace and casino, in 2D or 3D. Six difficulties from Super Easy to Insane, XP, stamina and strength, demo mode, English and Swedish.",
+  "genre": "Dice game",
+  "released": "2026-12-20",
+  "color": "#e8b23a",
+  "cover": "yay.jpg",
+  "players": "1",
+  "tags": [
+    "yatzy",
+    "6 rulesets",
+    "40 levels",
+    "bosses",
+    "2D/3D",
+    "6 difficulties"
+  ],
+  "command": "yay",
+  "args": [
+    "-listen",
+    "{address}",
+    "-port",
+    "{port}",
+    "-data-dir",
+    "{data}",
+    "-trusted-proxies",
+    "127.0.0.1/32,::1/128",
+    "-arcade-mode",
+    "on"
+  ],
+  "healthPath": "/healthz",
+  "nativeGamepad": false,
+  "highScores": {
+    "paths": [
+      "/api/scores?difficulty=all"
+    ],
+    "list": "entries",
+    "name": "name",
+    "score": "score",
+    "date": "date",
+    "detail": "difficulty",
+    "submitPath": "/api/scores"
+  },
+  "controls": [
+    {
+      "keys": "Mouse / touch",
+      "action": "Tap dice to hold, tap a box to score"
+    },
+    {
+      "keys": "Space",
+      "action": "Roll the dice"
+    },
+    {
+      "keys": "1 – 6",
+      "action": "Hold / release a die"
+    },
+    {
+      "keys": "Arrows",
+      "action": "Move the cursor among dice and scorecard"
+    },
+    {
+      "keys": "Tab",
+      "action": "Switch between dice and scorecard"
+    },
+    {
+      "keys": "Enter",
+      "action": "Confirm / score the selected box"
+    },
+    {
+      "keys": "V",
+      "action": "Toggle 2D / 3D view"
+    },
+    {
+      "keys": "H",
+      "action": "Hold / release the selected die"
+    },
+    {
+      "keys": "F1 / ?",
+      "action": "Help"
+    },
+    {
+      "keys": "E",
+      "action": "Extra roll (stamina)"
+    },
+    {
+      "keys": "+ / −",
+      "action": "Nudge a die (strength)"
+    },
+    {
+      "keys": "M",
+      "action": "Mute"
+    },
+    {
+      "keys": "Esc / P",
+      "action": "Pause menu"
+    }
+  ],
+  "keys": {
+    "up": "ArrowUp",
+    "down": "ArrowDown",
+    "left": "ArrowLeft",
+    "right": "ArrowRight",
+    "a": "Space",
+    "b": "Tab",
+    "x": "KeyH",
+    "y": "KeyV",
+    "start": "Enter",
+    "select": "Escape"
+  },
+  "source": {
+    "repo": "https://github.com/rom/YaY",
+    "build": "make build",
+    "install": [
+      "bin/yay:yay"
+    ]
+  },
+  "translations": {
+    "sv": {
+      "tagline": "Slå, spara, poängsätt – Yatzy med stil",
+      "description": "Det klassiska tärningsspelet i sex regelvarianter (Yatzy, Yahtzee, Maxi-Yatzy, Tvång-Yatzy, Trippel-Yatzy och Generala) mot animerade motståndare i en kampanj med 40 nivåer och en boss var tionde nivå. Spela i vardagsrum, kafé, trädgård, bar, lounge, klubb, terrass och kasino, i 2D eller 3D. Sex svårighetsgrader från Superlätt till Vansinnig, XP, uthållighet och styrka, demoläge, svenska och engelska.",
+      "genre": "Tärningsspel",
+      "players": "1",
+      "tags": [
+        "yatzy",
+        "6 regelvarianter",
+        "40 nivåer",
+        "bossar",
+        "2D/3D",
+        "6 svårighetsgrader"
+      ],
+      "controls": [
+        {
+          "keys": "Mus / pek",
+          "action": "Tryck på tärningar för att spara, på en ruta för att poängsätta"
+        },
+        {
+          "keys": "Mellanslag",
+          "action": "Slå tärningarna"
+        },
+        {
+          "keys": "1 – 6",
+          "action": "Spara / släpp en tärning"
+        },
+        {
+          "keys": "Piltangenter",
+          "action": "Flytta markören mellan tärningar och protokoll"
+        },
+        {
+          "keys": "Tab",
+          "action": "Växla mellan tärningar och protokoll"
+        },
+        {
+          "keys": "Enter",
+          "action": "Bekräfta / poängsätt vald ruta"
+        },
+        {
+          "keys": "V",
+          "action": "Växla 2D / 3D"
+        },
+        {
+          "keys": "H",
+          "action": "Håll / släpp markerad tärning"
+        },
+        {
+          "keys": "F1 / ?",
+          "action": "Hjälp"
+        },
+        {
+          "keys": "E",
+          "action": "Extra slag (uthållighet)"
+        },
+        {
+          "keys": "+ / −",
+          "action": "Knuffa tärning (styrka)"
+        },
+        {
+          "keys": "M",
+          "action": "Ljud av/på"
+        },
+        {
+          "keys": "Esc / P",
+          "action": "Pausmeny"
+        }
+      ]
+    }
+  }
+}

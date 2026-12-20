@@ -1,0 +1,8 @@
+/usr/local/bin/yay                       --  gen_context(system_u:object_r:yay_exec_t,s0)
+/etc/yay(/.*)?                               gen_context(system_u:object_r:yay_etc_t,s0)
+/etc/yay/tls(/.*)?                           gen_context(system_u:object_r:yay_cert_t,s0)
+/var/lib/yay(/.*)?                           gen_context(system_u:object_r:yay_var_lib_t,s0)
+/var/lib/private/yay(/.*)?                   gen_context(system_u:object_r:yay_var_lib_t,s0)
+/var/lib/yay-acme(/.*)?                      gen_context(system_u:object_r:yay_acme_t,s0)
+/usr/lib/systemd/system/yay.*            --  gen_context(system_u:object_r:yay_unit_file_t,s0)
+/etc/systemd/system/yay.*                --  gen_context(system_u:object_r:yay_unit_file_t,s0)

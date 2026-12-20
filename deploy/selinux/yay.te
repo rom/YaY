@@ -1,0 +1,88 @@
+# SELinux policy module for the YaY game server.
+# Build & install: deploy/selinux/build.sh [PORTS]   (needs selinux-policy-devel)
+#
+# The server runs in its own domain yay_t. It may bind its own port
+# (yay_port_t, plus the standard http ports for 80/443), read its
+# configuration and TLS files, read the ACME webroot and manage its state
+# directory. It cannot execute programs, connect anywhere or read other
+# services' data.
+policy_module(yay, 1.0.0)
+
+########################################
+# Declarations
+########################################
+
+type yay_t;
+type yay_exec_t;
+init_daemon_domain(yay_t, yay_exec_t)
+
+type yay_etc_t;
+files_config_file(yay_etc_t)
+
+type yay_cert_t;
+files_type(yay_cert_t)
+
+# high score table
+type yay_var_lib_t;
+files_type(yay_var_lib_t)
+
+# Let's Encrypt webroot (written by certbot/lego, read by the server)
+type yay_acme_t;
+files_type(yay_acme_t)
+
+# the game port(s):  semanage port -a -t yay_port_t -p tcp 8080
+type yay_port_t;
+corenet_port(yay_port_t)
+
+type yay_unit_file_t;
+systemd_unit_file(yay_unit_file_t)
+
+########################################
+# Local policy
+########################################
+
+# the built-in sandbox: drop capabilities, set rlimits, switch user when
+# started as root
+allow yay_t self:process { signal_perms setrlimit setcap getcap getsched };
+allow yay_t self:capability { net_bind_service setpcap setuid setgid chown };
+dontaudit yay_t self:capability { dac_override dac_read_search sys_admin };
+allow yay_t self:fifo_file rw_fifo_file_perms;
+allow yay_t self:unix_dgram_socket create_socket_perms;
+
+# listening sockets only (no name_connect anywhere)
+allow yay_t self:tcp_socket create_stream_socket_perms;
+corenet_tcp_bind_generic_node(yay_t)
+allow yay_t yay_port_t:tcp_socket name_bind;
+corenet_tcp_bind_http_port(yay_t)
+corenet_tcp_bind_http_cache_port(yay_t)
+corenet_sendrecv_all_client_packets(yay_t)
+
+read_files_pattern(yay_t, yay_etc_t, yay_etc_t)
+list_dirs_pattern(yay_t, yay_etc_t, yay_etc_t)
+read_files_pattern(yay_t, yay_cert_t, yay_cert_t)
+read_lnk_files_pattern(yay_t, yay_cert_t, yay_cert_t)
+list_dirs_pattern(yay_t, yay_cert_t, yay_cert_t)
+read_files_pattern(yay_t, yay_acme_t, yay_acme_t)
+list_dirs_pattern(yay_t, yay_acme_t, yay_acme_t)
+manage_files_pattern(yay_t, yay_var_lib_t, yay_var_lib_t)
+manage_dirs_pattern(yay_t, yay_var_lib_t, yay_var_lib_t)
+files_var_lib_filetrans(yay_t, yay_var_lib_t, { dir file })
+
+kernel_read_system_state(yay_t)
+kernel_read_kernel_sysctls(yay_t)
+dev_read_urand(yay_t)
+dev_read_rand(yay_t)
+dev_rw_null(yay_t)
+files_read_etc_files(yay_t)
+miscfiles_read_localization(yay_t)
+logging_send_syslog_msg(yay_t)
+fs_getattr_all_fs(yay_t)
+auth_read_passwd(yay_t)
+
+optional_policy(`
+	# certificates referenced from /etc/letsencrypt
+	miscfiles_read_generic_certs(yay_t)
+')
+
+# Deliberately absent: execute permissions on any file type, name_connect on
+# any port, and access to other services' files.

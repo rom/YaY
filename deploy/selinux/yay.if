@@ -1,0 +1,33 @@
+## <summary>YaY game server.</summary>
+
+########################################
+## <summary>
+##	Read the YaY configuration.
+## </summary>
+## <param name="domain">
+##	<summary>Domain allowed access.</summary>
+## </param>
+#
+interface(`yay_read_config',`
+	gen_require(`
+		type yay_etc_t;
+	')
+	read_files_pattern($1, yay_etc_t, yay_etc_t)
+')
+
+########################################
+## <summary>
+##	Write ACME challenge files into the YaY webroot
+##	(for certbot/lego in webroot mode).
+## </summary>
+## <param name="domain">
+##	<summary>Domain allowed access.</summary>
+## </param>
+#
+interface(`yay_manage_acme',`
+	gen_require(`
+		type yay_acme_t;
+	')
+	manage_files_pattern($1, yay_acme_t, yay_acme_t)
+	manage_dirs_pattern($1, yay_acme_t, yay_acme_t)
+')
