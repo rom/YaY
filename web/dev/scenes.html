@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YaY – scene preview</title>
+<link rel="stylesheet" href="scenes.css">
+</head>
+<body>
+<div id="bar">
+  <label>Scene <select id="scene"></select></label>
+  <label>Variant <select id="variant"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+  <label><input type="checkbox" id="night"> Night</label>
+  <label>Aspect <select id="aspect">
+    <option value="window">window</option>
+    <option value="390x844">phone portrait 390×844</option>
+    <option value="844x390">phone landscape 844×390</option>
+    <option value="820x1180">tablet portrait 820×1180</option>
+    <option value="1180x820">tablet landscape 1180×820</option>
+    <option value="1920x1080">1080p</option>
+    <option value="3840x2160">4K</option>
+  </select></label>
+  <label>Seats <select id="seats"><option>0</option><option selected>1</option><option>2</option><option>3</option></select></label>
+  <label>Stage <select id="stage"><option value="full">full</option><option value="right">UI right 32%</option><option value="bottom">UI bottom 38%</option></select></label>
+  <label><input type="checkbox" id="outline" checked> tableRect</label>
+  <label><input type="checkbox" id="hidebar"> hide bar</label>
+  <span id="fps"></span>
+</div>
+<div id="wrap"><canvas id="cv"></canvas></div>
+<script type="module" src="scenes.js"></script>
+</body>
+</html>

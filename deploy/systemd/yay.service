@@ -1,0 +1,114 @@
+# systemd unit for the YaY – Yet another Yatzi game server.
+# Install: scripts/install.sh (see docs/INSTALL.md and docs/SECURITY.md).
+# Exposure score:  systemd-analyze security yay.service
+#
+# These settings confine the process from the outside. Inside, the server
+# confines itself once more after binding its sockets (Landlock, seccomp,
+# capabilities, no_new_privs): see docs/SECURITY.md.
+[Unit]
+Description=YaY - Yet another Yatzi game server
+Documentation=file:///usr/local/share/doc/yay/INSTALL.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStartPre=/usr/local/bin/yay -config /etc/yay/yay.json -check-config
+ExecStart=/usr/local/bin/yay -config /etc/yay/yay.json
+# SIGHUP re-reads the TLS certificate without dropping connections
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=3s
+TimeoutStopSec=15s
+
+# --- identity -----------------------------------------------------------------
+# A fixed system user (created by scripts/install.sh) so that the data in
+# /var/lib/yay and the group-readable TLS key keep their owner. To use
+# DynamicUser=yes instead, remove User=/Group= and make the key readable via
+# LoadCredential= (see docs/INSTALL.md).
+User=yay
+Group=yay
+StateDirectory=yay
+StateDirectoryMode=0700
+ConfigurationDirectory=yay
+ConfigurationDirectoryMode=0750
+UMask=0077
+# Environment overrides are possible, e.g.:
+#Environment=YAY_PORT=8090 YAY_LOG_FORMAT=json
+
+# --- capabilities ---------------------------------------------------------------
+# None. To listen on a port below 1024 (80/443) directly, uncomment both
+# lines: the server binds first and then drops the capability itself.
+#CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+#AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=
+AmbientCapabilities=
+NoNewPrivileges=yes
+SecureBits=noroot-locked
+
+# --- file system ------------------------------------------------------------------
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+DevicePolicy=closed
+ProtectProc=invisible
+ProcSubset=pid
+ReadWritePaths=/var/lib/yay
+ReadOnlyPaths=-/etc/yay
+# Let's Encrypt webroot (-acme-webroot), if used:
+#ReadOnlyPaths=-/var/lib/yay-acme
+InaccessiblePaths=-/root -/boot -/media -/mnt -/srv -/opt
+TemporaryFileSystem=/var/cache /var/log /var/spool
+# nothing may be executed except the server itself
+NoExecPaths=/
+ExecPaths=/usr/local/bin/yay /bin/kill /usr/bin/kill
+
+# --- kernel ------------------------------------------------------------------------
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RemoveIPC=yes
+KeyringMode=private
+PrivateUsers=yes
+PrivateIPC=yes
+
+# --- namespaces / network ----------------------------------------------------------
+RestrictNamespaces=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+# Only the game ports may be bound. Adapt when you change -port or -tls-port
+# (scripts/install.sh -p PORT does it for -port). With CAP_NET_BIND_SERVICE
+# also set PrivateUsers=no.
+SocketBindDeny=any
+SocketBindAllow=tcp:8080
+SocketBindAllow=tcp:80
+SocketBindAllow=tcp:443
+# Restrict who may connect, e.g. only the local network and a reverse proxy:
+#IPAddressDeny=any
+#IPAddressAllow=localhost 192.168.0.0/16 10.0.0.0/8
+
+# --- system calls --------------------------------------------------------------------
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @mount @debug @cpu-emulation @obsolete @raw-io @reboot @swap @module @clock @resources
+# re-allow what the built-in sandbox needs to confine itself further
+SystemCallFilter=capset prctl seccomp landlock_create_ruleset landlock_add_rule landlock_restrict_self setrlimit prlimit64
+SystemCallErrorNumber=EPERM
+
+# --- resources ---------------------------------------------------------------------------
+LimitNOFILE=8192
+LimitCORE=0
+TasksMax=256
+MemoryMax=512M
+MemoryHigh=384M
+CPUQuota=200%
+
+[Install]
+WantedBy=multi-user.target

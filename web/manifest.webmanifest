@@ -1,0 +1,11 @@
+{
+  "name": "YaY – Yet another Yatzi",
+  "short_name": "YaY",
+  "description": "The classic dice game with six rule sets, a 40-level campaign and 2D/3D views.",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#1a0f1f",
+  "theme_color": "#1a0f1f",
+  "icons": [{ "src": "img/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
