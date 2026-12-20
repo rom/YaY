@@ -1,5 +1,7 @@
 // Minimal DOM builder (no inline styles: the CSP forbids them in markup).
 export function h(tag, attrs = {}, ...kids) {
+  // allow h('div', child, ...) without an attrs object
+  if (attrs instanceof Node || Array.isArray(attrs) || typeof attrs === 'string') { kids.unshift(attrs); attrs = {}; }
   const [name, ...classes] = tag.split('.');
   const el = document.createElement(name || 'div');
   if (classes.length) el.className = classes.join(' ');

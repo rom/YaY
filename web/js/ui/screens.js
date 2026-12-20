@@ -59,14 +59,26 @@ export function titleScreen(app) {
   ];
   if (app.cfg.introAvailable) items.push(btn('menu-btn.small', t('menu.intro'), () => app.playIntro()));
   if (inArcade()) items.push(btn('menu-btn.exit', t('menu.exitArcade'), () => app.exitArcade()));
-  const langs = h('div.lang-switch', {}, Object.entries(LANGS).map(([code, name]) =>
-    btn('chip' + (getLang() === code ? '.on' : ''), name, () => app.setLang(code), { lang: code })));
   return h('section.title-screen', {},
     h('div.logo', { 'aria-label': 'YaY – Yet another Yatzi' },
       h('span.logo-y', { text: 'Y' }), h('span.logo-a', { text: 'a' }), h('span.logo-y2', { text: 'Y' })),
     h('p.tagline', { text: t('title.tagline') }),
     h('nav.menu', {}, items),
-    h('footer.title-foot', {}, langs, h('span.version', { text: 'v' + (app.cfg.version || 'dev') })));
+    h('footer.title-foot', {}, h('span.version', { text: 'v' + (app.cfg.version || 'dev') })),
+    langFlags(app, 'corner'));
+}
+
+// Language picker: one flag button per language. Used on the title screen and in Settings.
+export function langFlags(app, variant = '') {
+  const cur = getLang();
+  return h('div.lang-flags' + (variant ? '.' + variant : ''), { role: 'radiogroup', 'aria-label': t('set.lang') },
+    Object.entries(LANGS).map(([code, name]) => {
+      const b = h('button.flag-btn' + (code === cur ? '.on' : ''), { type: 'button', role: 'radio', 'aria-checked': String(code === cur), lang: code, title: name },
+        h('img', { src: `img/flags/${code}.svg`, alt: '', width: '30', height: '20', draggable: 'false' }),
+        h('span', { text: name }));
+      b.addEventListener('click', () => { if (code !== getLang()) app.setLang(code, true); });
+      return b;
+    }));
 }
 
 // --- campaign ----------------------------------------------------------------------
@@ -260,7 +272,7 @@ function slider(value, onChange, min = 0, max = 1, step = 0.05) {
 
 function general(app) {
   return h('div.form',
-    field(t('set.lang'), select(Object.entries(LANGS).map(([v, l]) => ({ value: v, label: l })), getLang(), (v) => app.setLang(v, true))),
+    field(t('set.lang'), langFlags(app)),
     field(t('set.name'), (() => { const i = h('input', { type: 'text', maxlength: '16', value: S.get('name') }); i.addEventListener('change', () => S.set('name', i.value.trim())); return i; })()),
     field(t('ui.difficulty'), select(DIFFICULTIES.map((d) => ({ value: d, label: t('diff.' + d) })), S.get('difficulty'), (v) => S.set('difficulty', v))),
     field(t('set.ruleset'), select(RULESET_IDS.map((id) => ({ value: id, label: tr(RULESETS[id].name) })), S.get('ruleset'), (v) => S.set('ruleset', v))),
