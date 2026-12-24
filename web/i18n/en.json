@@ -13,6 +13,7 @@
  "ui.menu": "Menu",
  "ui.difficulty": "Difficulty",
  "ui.loading": "Loading…",
+ "ui.table": "Dice table",
  "ui.skip": "Click or press any key to skip",
  "diff.super-easy": "Super easy",
  "diff.easy": "Easy",

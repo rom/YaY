@@ -3,12 +3,13 @@
 
 import { getConfig, submitScore } from './api.js';
 import * as S from './settings.js';
-import { loadLang, t, tr, applyDom } from './i18n.js';
+import { loadLang, t, tr, applyDom, LANGS } from './i18n.js';
 import { setArcadeMode, inArcade, exitToArcade } from './arcade.js';
 import { Stage, loadArt, art } from './stage.js';
 import { Scorecard } from './ui/scorecard.js';
 import { h, $, $$, clear } from './ui/dom.js';
 import * as Scr from './ui/screens.js';
+import { mountFlags, showFlags } from './ui/langflags.js';
 import { Session } from './play.js';
 import { buildLevels, newProfile, applyLevelResult, starsFor, SCENE_ORDER, progressFor } from './engine/campaign.js';
 import { RULESETS } from './engine/rules.js';
@@ -39,6 +40,8 @@ class App {
     await this.stage.setView(S.get('view'));
     this.stage.setDiceStyle(S.get('diceSkin'), S.get('numbers'));
     this.wireGameUi();
+    mountFlags(LANGS, (code) => this.setLang(code));
+    showFlags(true);
     this.screenStack = [];
     this.session = null;
     pushHandler((a) => this.menuAction(a));
@@ -78,14 +81,14 @@ class App {
     return s ? tr(s.name) : t('scene.' + id);
   }
 
-  async setLang(code, stay) {
+  async setLang(code) {
+    if (this.screenOpen()) document.activeElement?.blur(); // saves a name being typed
     S.set('lang', code);
     await loadLang(code);
     applyDom();
     if (this.session) { this.scorecard.build(); this.session.updateHud(); }
     const top = this.screenStack[this.screenStack.length - 1];
-    if (top && !stay) this.show(top.name, top.opts);
-    else if (top && stay) this.show(top.name, top.opts);
+    if (top) this.show(top.name, top.opts, true);
   }
 
   layout(w, hh) {
@@ -108,16 +111,18 @@ class App {
   }
 
   // --- screens ----------------------------------------------------------------------------
-  show(name, opts = {}) {
+  /** Shows a screen; again: the same one in another language, with the choices kept in opts.state. */
+  show(name, opts = {}, again = false) {
+    const st = opts.state || (opts.state = {});
     const host = clear($('#screens'));
     let el;
     switch (name) {
-      case 'title': el = Scr.titleScreen(this); this.screenStack = []; this.titleBackdrop(); break;
+      case 'title': el = Scr.titleScreen(this); this.screenStack = []; if (!again) this.titleBackdrop(); break;
       case 'campaign': el = Scr.campaignScreen(this); break;
-      case 'quick': el = Scr.quickScreen(this); break;
-      case 'top10': el = Scr.top10Screen(this); break;
-      case 'settings': el = Scr.settingsScreen(this, opts.back); break;
-      case 'help': el = Scr.helpScreen(this, opts.back); break;
+      case 'quick': el = Scr.quickScreen(this, st); break;
+      case 'top10': el = Scr.top10Screen(this, st); break;
+      case 'settings': el = Scr.settingsScreen(this, opts.back, st); break;
+      case 'help': el = Scr.helpScreen(this, opts.back, st); break;
       case 'pause': el = Scr.pauseScreen(this); break;
       case 'level': el = Scr.levelScreen(this, opts.level, opts.diff); break;
       case 'result': el = Scr.resultScreen(this, opts.result); break;

@@ -64,19 +64,18 @@ export function titleScreen(app) {
       h('span.logo-y', { text: 'Y' }), h('span.logo-a', { text: 'a' }), h('span.logo-y2', { text: 'Y' })),
     h('p.tagline', { text: t('title.tagline') }),
     h('nav.menu', {}, items),
-    h('footer.title-foot', {}, h('span.version', { text: 'v' + (app.cfg.version || 'dev') })),
-    langFlags(app, 'corner'));
+    h('footer.title-foot', {}, h('span.version', { text: 'v' + (app.cfg.version || 'dev') })));
 }
 
-// Language picker: one flag button per language. Used on the title screen and in Settings.
-export function langFlags(app, variant = '') {
+// Language picker in Settings: one flag button per language, with its name.
+function langFlags(app) {
   const cur = getLang();
-  return h('div.lang-flags' + (variant ? '.' + variant : ''), { role: 'radiogroup', 'aria-label': t('set.lang') },
+  return h('div.lang-flags', { role: 'radiogroup', 'aria-label': t('set.lang') },
     Object.entries(LANGS).map(([code, name]) => {
       const b = h('button.flag-btn' + (code === cur ? '.on' : ''), { type: 'button', role: 'radio', 'aria-checked': String(code === cur), lang: code, title: name },
         h('img', { src: `img/flags/${code}.svg`, alt: '', width: '30', height: '20', draggable: 'false' }),
         h('span', { text: name }));
-      b.addEventListener('click', () => { if (code !== getLang()) app.setLang(code, true); });
+      b.addEventListener('click', () => { if (code !== getLang()) app.setLang(code); });
       return b;
     }));
 }
@@ -160,8 +159,11 @@ export function levelScreen(app, level, diff) {
 }
 
 // --- quick game ----------------------------------------------------------------------
-export function quickScreen(app) {
-  const cfg = { ruleset: S.get('ruleset'), difficulty: S.get('difficulty'), opponents: 2, humans: 1, scene: 'random', night: false, names: [S.get('name') || t('player.you'), t('player.n', { n: 2 }), t('player.n', { n: 3 }), t('player.n', { n: 4 })] };
+export function quickScreen(app, st = {}) {
+  const names0 = [S.get('name') || t('player.you'), t('player.n', { n: 2 }), t('player.n', { n: 3 }), t('player.n', { n: 4 })]; // the default names, which follow the language
+  const cfg = st.cfg || (st.cfg = { ruleset: S.get('ruleset'), difficulty: S.get('difficulty'), opponents: 2, humans: 1, scene: 'random', night: false, names: [...names0] });
+  if (st.names0) cfg.names = cfg.names.map((n, i) => (n === st.names0[i] ? names0[i] : n));
+  st.names0 = names0;
   const rules = h('div.rules-grid');
   for (const id of RULESET_IDS) {
     const rs = RULESETS[id];
@@ -186,11 +188,11 @@ export function quickScreen(app) {
   return panel(t('menu.quick'), () => app.show('title'),
     h('h3', { text: t('quick.rules') }), rules,
     h('div.row', {}, h('span.label', { text: t('ui.difficulty') }), chips(DIFFICULTIES.map((d) => ({ value: d, label: t('diff.' + d) })), cfg.difficulty, (d) => { cfg.difficulty = d; })),
-    h('div.row', {}, h('span.label', { text: t('quick.humans') }), chips([1, 2, 3, 4].map((n) => ({ value: n, label: String(n) })), 1, (n) => { cfg.humans = n; renderNames(); })),
+    h('div.row', {}, h('span.label', { text: t('quick.humans') }), chips([1, 2, 3, 4].map((n) => ({ value: n, label: String(n) })), cfg.humans, (n) => { cfg.humans = n; renderNames(); })),
     h('div.row', {}, h('span.label', { text: t('quick.names') }), names),
-    h('div.row', {}, h('span.label', { text: t('quick.opponents') }), chips([0, 1, 2, 3].map((n) => ({ value: n, label: String(n) })), 2, (n) => { cfg.opponents = n; })),
-    h('div.row', {}, h('span.label', { text: t('quick.venue') }), chips(scenes, 'random', (s) => { cfg.scene = s; }, 'wrap')),
-    h('div.row', {}, h('span.label', { text: t('quick.time') }), chips([{ value: false, label: t('quick.day') }, { value: true, label: t('quick.night') }], false, (v) => { cfg.night = v; })),
+    h('div.row', {}, h('span.label', { text: t('quick.opponents') }), chips([0, 1, 2, 3].map((n) => ({ value: n, label: String(n) })), cfg.opponents, (n) => { cfg.opponents = n; })),
+    h('div.row', {}, h('span.label', { text: t('quick.venue') }), chips(scenes, cfg.scene, (s) => { cfg.scene = s; }, 'wrap')),
+    h('div.row', {}, h('span.label', { text: t('quick.time') }), chips([{ value: false, label: t('quick.day') }, { value: true, label: t('quick.night') }], cfg.night, (v) => { cfg.night = v; })),
     h('div.actions-row', {}, btn('menu-btn.primary', t('quick.start'), () => {
       if (cfg.humans + cfg.opponents < 1) return;
       app.startQuick(cfg);
@@ -198,8 +200,8 @@ export function quickScreen(app) {
 }
 
 // --- top 10 ---------------------------------------------------------------------------
-export function top10Screen(app) {
-  const q = { difficulty: 'all', ruleset: 'all', mode: 'all' };
+export function top10Screen(app, st = {}) {
+  const q = st.q || (st.q = { difficulty: 'all', ruleset: 'all', mode: 'all' });
   const table = h('div.top10-table');
   const note = h('p.note');
   const load = async () => {
@@ -220,32 +222,33 @@ export function top10Screen(app) {
   };
   load();
   return panel(t('menu.top10'), () => app.show('title'),
-    chips([{ value: 'all', label: t('top10.all') }, ...DIFFICULTIES.map((d) => ({ value: d, label: t('diff.' + d) }))], 'all', (d) => { q.difficulty = d; load(); }, 'wrap'),
-    chips([{ value: 'all', label: t('top10.allRules') }, ...RULESET_IDS.map((id) => ({ value: id, label: tr(RULESETS[id].short) }))], 'all', (r) => { q.ruleset = r; load(); }, 'wrap'),
+    chips([{ value: 'all', label: t('top10.all') }, ...DIFFICULTIES.map((d) => ({ value: d, label: t('diff.' + d) }))], q.difficulty, (d) => { q.difficulty = d; load(); }, 'wrap'),
+    chips([{ value: 'all', label: t('top10.allRules') }, ...RULESET_IDS.map((id) => ({ value: id, label: tr(RULESETS[id].short) }))], q.ruleset, (r) => { q.ruleset = r; load(); }, 'wrap'),
     table, note);
 }
 
 // --- settings ----------------------------------------------------------------------------
-export function settingsScreen(app, back) {
+export function settingsScreen(app, back, st = {}) {
   const tabs = [
     { id: 'general', label: t('set.tab.general'), build: () => general(app) },
     { id: 'display', label: t('set.tab.display'), build: () => display(app) },
     { id: 'audio', label: t('set.tab.audio'), build: () => audio() },
     { id: 'controls', label: t('set.tab.controls'), build: () => controls() },
   ];
-  return panel(t('menu.settings'), back || (() => app.show('title')), tabbed(tabs),
+  return panel(t('menu.settings'), back || (() => app.show('title')), tabbed(tabs, st),
     h('div.actions-row', {}, btn('menu-btn.small', t('set.reset'), () => { S.reset(); app.show('settings'); })));
 }
 
-export function tabbed(tabs, start = 0) {
+export function tabbed(tabs, st = {}) {
   const bar = h('div.tabs', { role: 'tablist' });
   const content = h('div.tab-content', { role: 'tabpanel' });
   const sel = (i) => {
     [...bar.children].forEach((b, j) => { b.classList.toggle('on', i === j); b.setAttribute('aria-selected', i === j ? 'true' : 'false'); });
+    st.tab = i;
     clear(content).appendChild(tabs[i].build());
   };
   tabs.forEach((tb, i) => bar.appendChild(btn('tab', tb.label, () => sel(i), { role: 'tab' })));
-  sel(start);
+  sel(st.tab || 0);
   return h('div.tabbed', {}, bar, content);
 }
 
@@ -325,8 +328,8 @@ function controls() {
 }
 
 // --- help ---------------------------------------------------------------------------------
-export function helpScreen(app, back) {
-  return panel(t('menu.help'), back || (() => app.show('title')), tabbed(helpTabs()));
+export function helpScreen(app, back, st = {}) {
+  return panel(t('menu.help'), back || (() => app.show('title')), tabbed(helpTabs(), st));
 }
 
 // --- pause ------------------------------------------------------------------------------
