@@ -56,7 +56,8 @@ Swedish. One static Go binary serves it all, hardened for Linux.
 * **Built-in help** with every rule set's boxes and scoring.
 * **Responsive:** phones (portrait and landscape), tablets, desktops and
   4K TVs; touch, mouse, keyboard and gamepad.
-* **English and Swedish.**
+* **English and Swedish:** follows the browser, or pick a flag in the top
+  right corner.
 * **Server:** one static binary, everything configurable by flags, config
   file or environment (including the port), HTTPS with self-signed or
   Let's Encrypt certificates, and hardening with Landlock, seccomp,

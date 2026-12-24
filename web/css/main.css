@@ -86,7 +86,7 @@ canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block;
 .chip.on { background: var(--accent); border-color: transparent; color: #fff; font-weight: 700; }
 
 /* --- title -------------------------------------------------------------------- */
-#screens { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: max(1em, env(safe-area-inset-top)) 1em 1em;
+#screens { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: calc(50px + env(safe-area-inset-top)) 1em 1em; /* room for the language flags */
   background: radial-gradient(ellipse at center, rgba(0,0,0,0.15), rgba(0,0,0,0.6)); overflow: auto; }
 #screens[data-screen="title"] { background: linear-gradient(90deg, rgba(0,0,0,0.55), rgba(0,0,0,0.1) 60%); place-items: center start; }
 .title-screen { width: min(26em, 92vw); display: flex; flex-direction: column; gap: 0.9em; padding: 1em 1em 1em clamp(1em, 6vw, 8em); animation: rise .6s ease-out; }
@@ -105,7 +105,7 @@ canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block;
 .lang-switch { display: flex; gap: 0.4em; }
 
 /* --- panels ------------------------------------------------------------------- */
-.panel { width: min(64em, 96vw); max-height: 94vh; display: flex; flex-direction: column; border-radius: 1.2em; background: var(--panel); color: var(--text);
+.panel { width: min(64em, 96vw); max-height: calc(100vh - 50px - 1em - env(safe-area-inset-top)); display: flex; flex-direction: column; border-radius: 1.2em; background: var(--panel); color: var(--text);
   border: 1px solid rgba(255,255,255,0.12); box-shadow: 0 1.5em 4em rgba(0,0,0,0.6); backdrop-filter: blur(10px); animation: rise .35s ease-out; overflow: hidden; }
 .panel.small { width: min(22em, 92vw); padding: 1.2em; gap: 0.8em; }
 .panel.small h2 { margin: 0 0 0.6em; text-align: center; }
@@ -342,8 +342,11 @@ body:not(.in-game) #gl { display: none; }
 body.in-game:not(.portrait):not(.card-collapsed) #toast { left: calc((100vw - var(--card-w)) / 2); }
 
 /* --- language flags ------------------------------------------------------------ */
+/* the flags in the corner: on every screen, not in play and films */
+body:has(#screens.hidden) #lang-flags, body:has(#cine:not(.hidden, .overlay)) #lang-flags { display: none; }
+body:has(#screens:not(.hidden)) #hud { padding-right: calc(90px + env(safe-area-inset-right)); }
+body.portrait:has(#screens:not(.hidden)) .hud-right { visibility: hidden; }
 .lang-flags { display: flex; gap: 0.5em; flex-wrap: wrap; }
-.lang-flags.corner { position: fixed; top: max(1em, env(safe-area-inset-top)); right: max(1em, env(safe-area-inset-right)); z-index: 5; animation: rise .35s ease-out; }
 .flag-btn { display: inline-flex; align-items: center; gap: 0.5em; padding: 0.35em 0.8em 0.35em 0.4em; border-radius: 99em; cursor: pointer;
   border: 1px solid rgba(255,255,255,0.2); background: rgba(0,0,0,0.45); color: var(--text); font-weight: 600; font-size: 0.95em; transition: transform .12s, background .12s; }
 .flag-btn img { width: 1.9em; height: 1.27em; object-fit: cover; border-radius: 0.22em; box-shadow: 0 0 0 1px rgba(0,0,0,0.35), 0 0.15em 0.4em rgba(0,0,0,0.4); }
@@ -351,4 +354,3 @@ body.in-game:not(.portrait):not(.card-collapsed) #toast { left: calc((100vw - va
 .flag-btn.on { background: var(--accent); border-color: transparent; color: #fff; box-shadow: 0 0 0 0.15em var(--accent-2); }
 .flag-btn:not(.on) img { filter: saturate(0.85); }
 .flag-btn:focus-visible { outline: 0.18em solid var(--accent-2); outline-offset: 0.12em; }
-@media (max-width: 520px) { .lang-flags.corner .flag-btn span { display: none; } .lang-flags.corner .flag-btn { padding: 0.35em; } }

@@ -1,6 +1,8 @@
 // Settings: defaults (from the server's /api/config), stored per browser in
 // localStorage. Also the action → key bindings and the UI colour themes.
 
+import { LANGS } from './i18n.js';
+
 const KEY = 'yay.settings.v1';
 
 export const ACTIONS = [
@@ -75,11 +77,11 @@ export const DEFAULTS = {
 };
 
 let state = { ...DEFAULTS };
+let autoLang = false; // true while the language follows the browser; it is then not saved
 const listeners = [];
 
 export function initSettings(serverCfg = {}) {
   const fromServer = {};
-  if (serverCfg.lang) fromServer.lang = serverCfg.lang;
   if (serverCfg.difficulty) fromServer.difficulty = serverCfg.difficulty;
   if (serverCfg.ruleset) fromServer.ruleset = serverCfg.ruleset;
   if (serverCfg.view) fromServer.view = serverCfg.view;
@@ -91,7 +93,11 @@ export function initSettings(serverCfg = {}) {
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { saved = {}; }
   state = { ...DEFAULTS, ...fromServer, ...saved };
-  if (!state.lang) state.lang = (navigator.language || 'en').toLowerCase().startsWith('sv') ? 'sv' : 'en';
+  autoLang = !LANGS[state.lang];
+  if (autoLang) {
+    const nav = (navigator.languages || [navigator.language || '']).map((l) => l.slice(0, 2).toLowerCase());
+    state.lang = nav.find((l) => LANGS[l]) || serverCfg.lang || 'en';
+  }
   if (!THEMES[state.theme]) state.theme = 'classic';
   return state;
 }
@@ -99,9 +105,14 @@ export function initSettings(serverCfg = {}) {
 export function get(k) { return state[k]; }
 export function all() { return state; }
 
+function save() {
+  localStorage.setItem(KEY, JSON.stringify(autoLang ? { ...state, lang: '' } : state));
+}
+
 export function set(k, v) {
   state[k] = v;
-  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* private mode */ }
+  if (k === 'lang') autoLang = false;
+  try { save(); } catch { /* private mode */ }
   for (const fn of listeners) fn(k, v);
 }
 
@@ -110,7 +121,7 @@ export function onChange(fn) { listeners.push(fn); }
 export function reset() {
   const keep = { name: state.name, avatar: state.avatar };
   state = { ...DEFAULTS, ...keep, lang: state.lang };
-  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* ignore */ }
+  try { save(); } catch { /* ignore */ }
   for (const fn of listeners) fn('*', null);
 }
 
